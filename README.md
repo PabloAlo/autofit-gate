@@ -1,6 +1,6 @@
 # autofit-gate: a private leaderboard for Autofit
 
-Advent of TabPFN-4, door 3, **Track B (in the wild)**.
+Advent of TabPFN-4, door 3, Track B (in the wild).
 
 Kagglers do not trust the public leaderboard: they wait for the private one. Autofit picks its
 experiments and its ensemble on cross-validation, which plays the public leaderboard's part.
@@ -12,7 +12,7 @@ the decision, so a cron job or a CI step can act on it without anyone opening Cl
 I ran it on a real forecasting job: tomorrow's PM2.5 at the Queens College monitor in New York
 City, from 2015 to 2026, a series with one extreme episode (the wildfire smoke of June 2023).
 
-**Autofit interface used:** the command line (`autofit start / status / wait / score / predict
+Autofit interface used: the command line (`autofit start / status / wait / score / predict
 --json`), plus Autofit's Python package to reload each experiment's saved pipeline and refit it
 for the held-out year.
 
@@ -24,8 +24,8 @@ for the held-out year.
 - In all three, June-July 2023 (1.6% to 8.1% of the validation days) made up 62% to 87% of plain
   TabPFN's validation squared error, and every experiment that improved on the baseline in CV
   did so through the top 1% of days.
-- On the year Autofit never saw (June 2025 to May 2026), its final models scored **+5.1%, -6.7%
-  and -3.6%** RMSE against plain TabPFN. Across experiments, CV gain and held-out gain correlated
+- On the year Autofit never saw (June 2025 to May 2026), its final models scored +5.1%, -6.7%
+  and -3.6% RMSE against plain TabPFN. Across experiments, CV gain and held-out gain correlated
   at Spearman ρ = +0.25, -0.62 and -0.37.
 - The gate kept plain TabPFN all three times (exit code 3). Folds that only look back did not fix
   the problem on their own: the smoke days dominate the metric whatever the folds are.
@@ -74,15 +74,14 @@ a handful of smoke days.
 ![Shake-up](figures/shakeup.png)
 
 Each dot is one experiment, refit on all 3,759 days and scored on the held-out year. Autofit's
-choice is circled. In D2 the experiments that looked best in CV are the ones that lost on the
-held-out year (ρ = -0.62): the later experiments stacked a year trend, a fireworks flag and a
+choice is circled. In D2 the experiments that looked best in CV lost on the held-out year
+(ρ = -0.62): the later experiments stacked a year trend, a fireworks flag and a
 holiday flag on top of each other; each scored 13-14% better than the baseline on the 2023 fold
 and lost 4-7% on the held-out year.
 
 ### What Autofit did
 
-Autofit did real work here. Some of what its agent tried, in its own words from the session
-records (the 42 scripts are in `runs/nyc_pm25/published/*/experiments/`):
+Some of what Autofit's agent tried, in its own words from the session records (the 42 scripts are in `runs/nyc_pm25/published/*/experiments/`):
 
 - turned off its outlier clipping because "smoke-day lags (pm_lag1 up to 203, upstate up to 129)
   are far beyond the train range and real signal";
@@ -93,8 +92,8 @@ records (the 42 scripts are in `runs/nyc_pm25/published/*/experiments/`):
   index only extrapolates", and turned it into a fractional year in D2, where it won on CV;
 - in D3, kept a log-like target transform because it "gained on the smoke fold".
 
-The last point is the whole story in one line. On this series, the CV folds reward an experiment
-for the smoke fold, and the smoke fold is two months out of ten years.
+On this series the CV folds reward an experiment for what it does on the smoke fold, which is
+two months out of ten years.
 
 ### The hypotheses
 
@@ -139,10 +138,13 @@ sensitive groups" level (35.5 µg/m³) up. Its first run, for 2026-12-05:
  "gate_reason": "Autofit's model is not better than plain TabPFN on the lockbox"}
 ```
 
-`deploy/systemd/` has the timers (retrain on Sunday nights, forecast at 01:30 New York time).
-`.github/workflows/nightly.yml` runs the forecast on GitHub Actions with only a TabPFN token.
-The retrain needs Autofit's agent, so it runs where Claude Code is logged in. Exit code 3 counts
-as success: keeping the baseline is a decision, not a failure.
+`deploy/systemd/` has the timers (retrain at 03:00 on Sundays and forecast at 01:30 every day,
+New York time).
+`.github/workflows/nightly.yml` runs the forecast on GitHub Actions with only a TabPFN token
+(add it as the `TABPFN_TOKEN` secret and uncomment the two schedule lines).
+The retrain needs Autofit's agent, so it runs where Claude Code is logged in. The systemd unit
+treats exit code 3 as success, because keeping the baseline is one of the gate's two normal
+outcomes.
 
 ## Upstream
 

@@ -4,7 +4,7 @@
 
 **Title:** Folds in time order: `--fold-order time` trains each fold only on earlier folds
 
-**Why**
+### Why
 
 With a `fold` column, every fold trains on all other folds. For rows in time order that means
 training on the future, so the skill recommends a single latest-period holdout, which is noisy and
@@ -13,7 +13,7 @@ in time order and the earliest rows `-1`, start with `--fold-order time`, and ea
 by a model trained only on the earlier folds and the negative rows. Issue #(to fill) has a repro on
 public data.
 
-**What changes**
+### What changes
 
 - `evaluate.py`: `_predefined_fold_splits(..., time_order=True)` trains fold `f` on rows with
   `fold < f`; `evaluate()` reads `fold_order` from the session's `_cv_config.json`, so `train.py`
@@ -31,14 +31,14 @@ public data.
 
 The default (`any`) behaves exactly as before.
 
-**Tests**
+### Tests
 
 New: the splits in time order, the refusal without earlier rows, an `evaluate()` run where no fold
 in time order trains on a later row (and one in any order that does), `check_data`, and the CLI
 option. `uv run ruff check .`, `uv run ruff format --check .` and `uv run pytest -n 4 tests`
 (1,189 passed) are clean.
 
-**Tried live**
+### Tried live
 
 A 15-experiment session on the repro data ran end to end with `--fold-order time`
 (`status --json` shows `fold_order: "time"`; session `e65bab` in the repro repository).
