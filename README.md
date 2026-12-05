@@ -30,7 +30,11 @@ for the held-out year.
 - The gate kept plain TabPFN all three times (exit code 3). Folds that only look back did not fix
   the problem on their own: the smoke days dominate the metric whatever the folds are.
 
-![Two months of smoke decide the validation error](figures/where_the_error_lives.png)
+![The series and the three designs](figures/series_and_designs.png)
+
+*(a) Daily mean PM2.5 at Queens College, 2015-02-01 to 2026-05-31; hatched, the year held back from Autofit.
+(b) Which days each design validates on (filled; alternate shades mark the folds), which only train (open), and the
+held-out year (hatched).*
 
 ## The task
 
@@ -71,10 +75,18 @@ The design, the hypotheses and the gate's rule were committed before the first s
 A share above 100% means the other 99% of the days got worse in sum: the whole CV improvement is
 a handful of smoke days.
 
+![Two months of smoke decide the validation error](figures/where_the_error_lives.png)
+
+*For each design, the share of its validation days that fall in June-July 2023 (hatched) and the share of plain
+TabPFN's validation squared error that comes from those days (filled).*
+
 ![Shake-up](figures/shakeup.png)
 
-Each dot is one experiment, refit on all 3,759 days and scored on the held-out year. Autofit's
-choice is circled. In D2 the experiments that looked best in CV lost on the held-out year
+*Each marker is one experiment of the session, refit on all 3,759 days given to Autofit and scored on the held-out
+year: its CV gain over the session's plain TabPFN baseline (x) against its gain on the held-out year (y). Circled:
+the experiment Autofit kept as its final model.*
+
+In D2 the experiments that looked best in CV lost on the held-out year
 (ρ = -0.62): the later experiments stacked a year trend, a fireworks flag and a
 holiday flag on top of each other; each scored 13-14% better than the baseline on the 2023 fold
 and lost 4-7% on the held-out year.
