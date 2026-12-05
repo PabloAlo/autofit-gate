@@ -1,0 +1,12 @@
+[Unit]
+Description=autofit-gate weekly retrain (Autofit + lockbox audit + deployment decision)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/autofit-gate
+# TABPFN_TOKEN=... ; Claude Code must be logged in for this user (Autofit's agent runs on it)
+EnvironmentFile=%h/.config/autofit-gate/env
+ExecStartPre=%h/autofit-gate/.venv/bin/python -m examples.nyc_pm25.prepare
+ExecStart=%h/autofit-gate/.venv/bin/autofit-gate retrain examples/nyc_pm25/gate.toml
+# exit 3 = the gate kept plain TabPFN: a decision, not a failure
+SuccessExitStatus=3

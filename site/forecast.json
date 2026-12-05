@@ -1,0 +1,12 @@
+{
+  "site": "Queens College, New York City (AQS 36-081-0124)",
+  "for": "2026-12-05",
+  "issued": "2026-12-05T20:42+00:00",
+  "pm25_forecast": 10.7,
+  "category": "Moderate",
+  "alert": false,
+  "model": "tabpfn",
+  "session": "e65bab",
+  "design": "forward",
+  "gate_reason": "Autofit's model is not better than plain TabPFN on the lockbox"
+}

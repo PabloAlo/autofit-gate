@@ -1,0 +1,8 @@
+[Unit]
+Description=autofit-gate nightly forecast of the day's PM2.5 with the deployed model
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/autofit-gate
+EnvironmentFile=%h/.config/autofit-gate/env
+ExecStart=%h/autofit-gate/.venv/bin/python -m examples.nyc_pm25.nightly --gate runs/nyc_pm25_weekly --design forward --site site

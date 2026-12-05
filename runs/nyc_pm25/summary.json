@@ -1,0 +1,144 @@
+{
+  "smoke": [
+    {
+      "design": "holdout",
+      "validation_days": 752,
+      "june_july_2023_share": 0.8671038744014329,
+      "top1pct_days_share": 0.8641234421504058,
+      "baseline_cv_rmse": 8.092832627474895
+    },
+    {
+      "design": "years",
+      "validation_days": 3759,
+      "june_july_2023_share": 0.6192273018288253,
+      "top1pct_days_share": 0.7175062986471381,
+      "baseline_cv_rmse": 4.364811351300256
+    },
+    {
+      "design": "forward",
+      "validation_days": 2694,
+      "june_july_2023_share": 0.6712985297806875,
+      "top1pct_days_share": 0.7506817669181031,
+      "baseline_cv_rmse": 4.896232040071549
+    }
+  ],
+  "shakeup": [
+    {
+      "design": "holdout",
+      "spearman_rho": 0.24725274725274726,
+      "p": 0.415405119725538,
+      "n": 13
+    },
+    {
+      "design": "years",
+      "spearman_rho": -0.6153846153846153,
+      "p": 0.025167116551899325,
+      "n": 13
+    },
+    {
+      "design": "forward",
+      "spearman_rho": -0.37142857142857144,
+      "p": 0.19102081204361632,
+      "n": 14
+    }
+  ],
+  "concentration": {
+    "n_concentrated": 35,
+    "n_spread": 0,
+    "median_lockbox_gain_concentrated": -0.028517498418805,
+    "median_lockbox_gain_spread": null,
+    "mannwhitney_p_one_sided": null
+  },
+  "designs": {
+    "holdout": {
+      "session": "46f911",
+      "decision": {
+        "deploy": "tabpfn",
+        "exit_code": 3,
+        "reason": "108% of the CV gain comes from the top 1% of validation days and the lockbox interval [-3.5%, +12.2%] includes zero",
+        "lockbox_gain": 0.05086146280140302,
+        "lockbox_gain_interval": [
+          -0.035422598526977815,
+          0.12163201426853376
+        ],
+        "cv_gain_concentration": 1.079514182957596,
+        "rule": {
+          "concentration_limit": 0.5,
+          "top_share": 0.01,
+          "bootstrap": 2000,
+          "block_days": 7,
+          "level": 0.9
+        }
+      },
+      "autofit_score": {
+        "session_id": "46f911",
+        "metric": "rmse",
+        "rows": 365,
+        "autofit": 3.4029295237849757,
+        "tabpfn": 3.5852822221598926,
+        "dropped_columns": [],
+        "coerced_to_missing": {}
+      }
+    },
+    "years": {
+      "session": "ff6d34",
+      "decision": {
+        "deploy": "tabpfn",
+        "exit_code": 3,
+        "reason": "Autofit's model is not better than plain TabPFN on the lockbox",
+        "lockbox_gain": -0.0665448510780755,
+        "lockbox_gain_interval": [
+          -0.17427374990258732,
+          0.05469724474395856
+        ],
+        "cv_gain_concentration": 1.0632671423893338,
+        "rule": {
+          "concentration_limit": 0.5,
+          "top_share": 0.01,
+          "bootstrap": 2000,
+          "block_days": 7,
+          "level": 0.9
+        }
+      },
+      "autofit_score": {
+        "session_id": "ff6d34",
+        "metric": "rmse",
+        "rows": 365,
+        "autofit": 3.823864293706394,
+        "tabpfn": 3.5852822221598926,
+        "dropped_columns": [],
+        "coerced_to_missing": {}
+      }
+    },
+    "forward": {
+      "session": "e65bab",
+      "decision": {
+        "deploy": "tabpfn",
+        "exit_code": 3,
+        "reason": "Autofit's model is not better than plain TabPFN on the lockbox",
+        "lockbox_gain": -0.03626332903954932,
+        "lockbox_gain_interval": [
+          -0.10375568296826511,
+          0.0360088101090029
+        ],
+        "cv_gain_concentration": 1.1957925128148756,
+        "rule": {
+          "concentration_limit": 0.5,
+          "top_share": 0.01,
+          "bootstrap": 2000,
+          "block_days": 7,
+          "level": 0.9
+        }
+      },
+      "autofit_score": {
+        "session_id": "e65bab",
+        "metric": "rmse",
+        "rows": 365,
+        "autofit": 3.7152964910817237,
+        "tabpfn": 3.5852822221598926,
+        "dropped_columns": [],
+        "coerced_to_missing": {}
+      }
+    }
+  }
+}

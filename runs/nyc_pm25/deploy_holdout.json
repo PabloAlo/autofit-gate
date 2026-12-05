@@ -1,0 +1,6 @@
+{
+  "design": "holdout",
+  "session": "46f911",
+  "model": "tabpfn",
+  "reason": "108% of the CV gain comes from the top 1% of validation days and the lockbox interval [-3.5%, +12.2%] includes zero"
+}

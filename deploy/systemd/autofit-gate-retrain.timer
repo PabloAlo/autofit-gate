@@ -1,0 +1,9 @@
+[Unit]
+Description=Run the autofit-gate retrain every Sunday night
+
+[Timer]
+OnCalendar=Sun *-*-* 03:00:00 America/New_York
+Persistent=true
+
+[Install]
+WantedBy=timers.target

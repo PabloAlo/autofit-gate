@@ -1,0 +1,27 @@
+# Nightly forecast on GitHub Actions: no Claude needed, only a TabPFN token (repository secret).
+# The weekly retrain needs Autofit's agent (a Claude Code login or ANTHROPIC_API_KEY), so it runs
+# on a machine you control (deploy/systemd) and commits runs/*/deploy_*.json and the session.
+name: nightly-forecast
+on:
+  schedule:
+    - cron: "30 6 * * *"        # 01:30 in New York (EST)
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv venv && uv pip install -e ".[autofit]"
+      - run: .venv/bin/python -m examples.nyc_pm25.nightly --gate runs/nyc_pm25 --design forward --site site
+        env:
+          TABPFN_TOKEN: ${{ secrets.TABPFN_TOKEN }}
+      - name: Publish the forecast
+        run: |
+          git config user.name "autofit-gate"
+          git config user.email "autofit-gate@users.noreply.github.com"
+          git add site/forecast.json site/index.html
+          git commit -m "Forecast $(date -u +%F)" || echo "no change"
+          git push

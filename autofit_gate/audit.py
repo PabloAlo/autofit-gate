@@ -34,6 +34,11 @@ def session_paths(session_root: Path, sid: str) -> dict:
     return {"root": root, "work": work, "exp": exp[0]}
 
 
+def _target_col(train: pd.DataFrame, target: str) -> str:
+    """Autofit's copy of the data names the target column `target`."""
+    return target if target in train else "target"
+
+
 def records(exp_dir: Path) -> list[dict]:
     rows = [json.loads(line) for line in (exp_dir / "experiments.jsonl").read_text().splitlines() if line]
     return [r for r in rows if r.get("status") == "success" and r.get("dir")]
@@ -51,7 +56,7 @@ def _oof(path: Path, prefix: str = "") -> tuple[np.ndarray, np.ndarray] | None:
 def cv_table(paths: dict, target: str) -> tuple[pd.DataFrame, dict]:
     """One row per experiment: CV RMSE and gain over the baseline, per-fold RMSE, concentration."""
     train = pd.read_csv(paths["work"] / "train.csv")
-    y = train[target].to_numpy(float)
+    y = train[_target_col(train, target)].to_numpy(float)
     folds = train["fold"].to_numpy() if "fold" in train else None
     dates = train["date"].to_numpy() if "date" in train else None
     recs = records(paths["exp"])
@@ -104,8 +109,9 @@ def lockbox_table(paths: dict, target: str, lockbox: pd.DataFrame, experiments: 
     """Lockbox RMSE and MAE of each experiment refit on all selection rows; cached per experiment."""
     # Autofit's model signs the TabPFN client in itself (TABPFN_TOKEN or `autofit login`).
     train = pd.read_csv(paths["work"] / "train.csv")
-    X = train.drop(columns=[c for c in [target, "fold"] if c in train])
-    y = train[target]
+    tcol = _target_col(train, target)
+    X = train.drop(columns=[c for c in [tcol, "fold"] if c in train])
+    y = train[tcol]
     X_new = lockbox[X.columns]
     y_new = lockbox[target].to_numpy(float)
     cache.mkdir(parents=True, exist_ok=True)

@@ -83,6 +83,9 @@ def cmd_decide(a) -> int:
     z = np.load(audit_dir / "final_errors.npz")
     d = decide(z["cv_base"], z["cv_model"], z["lock_base"], z["lock_model"])
     (audit_dir / "decision.json").write_text(json.dumps(d, indent=2))
+    sid = (Path(a.out) / f"session_{a.design}.txt").read_text().strip()
+    deploy = {"design": a.design, "session": sid, "model": d["deploy"], "reason": d["reason"]}
+    (Path(a.out) / f"deploy_{a.design}.json").write_text(json.dumps(deploy, indent=2))
     print(json.dumps(d, indent=2))
     return d["exit_code"]
 

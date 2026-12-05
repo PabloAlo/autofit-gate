@@ -1,0 +1,18 @@
+{
+  "deploy": "tabpfn",
+  "exit_code": 3,
+  "reason": "108% of the CV gain comes from the top 1% of validation days and the lockbox interval [-3.5%, +12.2%] includes zero",
+  "lockbox_gain": 0.05086146280140302,
+  "lockbox_gain_interval": [
+    -0.035422598526977815,
+    0.12163201426853376
+  ],
+  "cv_gain_concentration": 1.079514182957596,
+  "rule": {
+    "concentration_limit": 0.5,
+    "top_share": 0.01,
+    "bootstrap": 2000,
+    "block_days": 7,
+    "level": 0.9
+  }
+}

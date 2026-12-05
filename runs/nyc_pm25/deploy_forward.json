@@ -1,0 +1,6 @@
+{
+  "design": "forward",
+  "session": "e65bab",
+  "model": "tabpfn",
+  "reason": "Autofit's model is not better than plain TabPFN on the lockbox"
+}

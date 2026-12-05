@@ -1,0 +1,9 @@
+{
+  "session_id": "e65bab",
+  "metric": "rmse",
+  "rows": 365,
+  "autofit": 3.7152964910817237,
+  "tabpfn": 3.5852822221598926,
+  "dropped_columns": [],
+  "coerced_to_missing": {}
+}

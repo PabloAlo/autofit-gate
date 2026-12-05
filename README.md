@@ -1,0 +1,206 @@
+# autofit-gate: a private leaderboard for Autofit
+
+Advent of TabPFN-4, door 3, **Track B (in the wild)**.
+
+Kagglers do not trust the public leaderboard: they wait for the private one. Autofit picks its
+experiments and its ensemble on cross-validation, which plays the public leaderboard's part.
+`autofit-gate` adds the private one. It holds back the latest year before Autofit sees the data,
+lets Autofit work on the rest, scores every experiment and the final model on the held-out year,
+and decides whether Autofit's model or plain TabPFN goes to production. The exit code carries
+the decision, so a cron job or a CI step can act on it without anyone opening Claude Code.
+
+I ran it on a real forecasting job: tomorrow's PM2.5 at the Queens College monitor in New York
+City, from 2015 to 2026, a series with one extreme episode (the wildfire smoke of June 2023).
+
+**Autofit interface used:** the command line (`autofit start / status / wait / score / predict
+--json`), plus Autofit's Python package to reload each experiment's saved pipeline and refit it
+for the held-out year.
+
+## What happened, in four lines
+
+- Autofit ran 3 × 15 experiments under three validation designs: its recommended time holdout,
+  leave-one-year-out, and folds that only look back (a new `--fold-order time` option, sent
+  upstream as a pull request).
+- In all three, June-July 2023 (1.6% to 8.1% of the validation days) made up 62% to 87% of plain
+  TabPFN's validation squared error, and every experiment that improved on the baseline in CV
+  did so through the top 1% of days.
+- On the year Autofit never saw (June 2025 to May 2026), its final models scored **+5.1%, -6.7%
+  and -3.6%** RMSE against plain TabPFN. Across experiments, CV gain and held-out gain correlated
+  at Spearman ρ = +0.25, -0.62 and -0.37.
+- The gate kept plain TabPFN all three times (exit code 3). Folds that only look back did not fix
+  the problem on their own: the smoke days dominate the metric whatever the folds are.
+
+![Two months of smoke decide the validation error](figures/where_the_error_lives.png)
+
+## The task
+
+| | |
+|---|---|
+| Rows | 4,124 days, 2015-02-01 to 2026-05-31 (`data/nyc_pm25.csv`) |
+| Target | daily mean PM2.5 at Queens College, EPA AQS site 36-081-0124 (µg/m³) |
+| Features | PM2.5 of the 7 days before, 7- and 28-day summaries, upstate New York PM2.5, ERA5 weather of the day and the day before (Open-Meteo), day of week, season, date |
+| Held out ("private leaderboard") | 2025-06-01 to 2026-05-31, 365 days, never shown to Autofit |
+| Given to Autofit | 2015-02-01 to 2025-05-31, 3,759 days |
+
+The three designs (one Autofit session each, same data, same context text, same settings:
+`--metric rmse --max-iterations 15 --model claude-opus-5-5`, no steering):
+
+| Design | `fold` column | Each fold trains on |
+|---|---|---|
+| D1 holdout | the latest 20% (752 days, 2023-05-09 to 2025-05-31) = 0, the rest = -1 | the earlier rows (Autofit's recommended setup for rows in time order) |
+| D2 years | one fold per calendar year, 2015 to 2025 | every other year, later ones included |
+| D3 forward | 2015-2017 = -1, then one fold per year, 2018 to 2025 | earlier years only (`--fold-order time`) |
+
+The design, the hypotheses and the gate's rule were committed before the first session
+([prereg/PREREGISTRATION.md](prereg/PREREGISTRATION.md), commit `f36698e`).
+
+## Results
+
+| | D1 holdout | D2 years | D3 forward |
+|---|---|---|---|
+| Autofit session | `46f911` | `ff6d34` | `e65bab` |
+| Plain TabPFN, CV RMSE | 8.093 | 4.365 | 4.896 |
+| Share of that error in June-July 2023 | 87% | 62% | 67% |
+| Autofit's final model | `013_drop_time_index` | `012_fireworks_flag` | `013` + `014` (2:1) |
+| Its CV gain over the baseline | +10.0% | +10.6% | +9.9% |
+| Share of that gain from the top 1% of validation days | 108% | 106% | 120% |
+| Held-out RMSE, plain TabPFN → Autofit (`autofit score`) | 3.585 → 3.403 | 3.585 → 3.824 | 3.585 → 3.715 |
+| Held-out gain (90% block-bootstrap interval) | +5.1% (-3.5%, +12.2%) | -6.7% (-17.4%, +5.5%) | -3.6% (-10.4%, +3.6%) |
+| Gate decision | keep plain TabPFN | keep plain TabPFN | keep plain TabPFN |
+
+A share above 100% means the other 99% of the days got worse in sum: the whole CV improvement is
+a handful of smoke days.
+
+![Shake-up](figures/shakeup.png)
+
+Each dot is one experiment, refit on all 3,759 days and scored on the held-out year. Autofit's
+choice is circled. In D2 the experiments that looked best in CV are the ones that lost on the
+held-out year (ρ = -0.62): the later experiments stacked a year trend, a fireworks flag and a
+holiday flag on top of each other; each scored 13-14% better than the baseline on the 2023 fold
+and lost 4-7% on the held-out year.
+
+### What Autofit did
+
+Autofit did real work here. Some of what its agent tried, in its own words from the session
+records (the 42 scripts are in `runs/nyc_pm25/published/*/experiments/`):
+
+- turned off its outlier clipping because "smoke-day lags (pm_lag1 up to 203, upstate up to 129)
+  are far beyond the train range and real signal";
+- built smoke-transport features: upstate PM2.5 times the northerly wind component, the gap
+  between upstate and the city, the upstate trend;
+- added fireworks flags (July 4 and 5, January 1) and a US federal holiday flag;
+- dropped the date in D1 because "every forecast day lies beyond the training dates, so a time
+  index only extrapolates", and turned it into a fractional year in D2, where it won on CV;
+- in D3, kept a log-like target transform because it "gained on the smoke fold".
+
+The last point is the whole story in one line. On this series, the CV folds reward an experiment
+for the smoke fold, and the smoke fold is two months out of ten years.
+
+### The hypotheses
+
+| | Pre-registered | Result |
+|---|---|---|
+| H1 | in D1 and D2, June-July 2023 holds more than half of the baseline's validation squared error | yes: 87% (D1), 62% (D2), and 67% in D3 |
+| H2 | the held-out gain is lowest in D1, highest in D3 (descriptive: one session per design) | no: D1 +5.1%, D3 -3.6%, D2 -6.7% |
+| H3 | experiments with concentrated CV gains do worse on the held-out year | not testable: all 35 experiments with a CV gain were concentrated (median held-out gain -2.9%) |
+
+Not pre-registered, from the out-of-fold files (no extra API calls): scoring the experiments on
+MAE, or on RMSE without the top 1% of days, did not rescue CV either. Pooled over the 40
+experiments, the best of these correlates with the held-out gain at ρ = +0.26
+(`runs/nyc_pm25/exploratory_metrics.csv`).
+
+## The gate
+
+`autofit_gate/decide.py`, fixed before the sessions: deploy Autofit's final model only if its
+held-out gain is positive and either its CV gain is spread over many days (top 1% of days give at
+most half of it) or the 90% interval of its held-out gain is above zero. Otherwise keep plain
+TabPFN. Exit code 0 deploys, 3 keeps the baseline.
+
+On D2 and D3 the gate blocked models that lost to plain TabPFN on the held-out year. On D1 it
+also kept TabPFN, giving up a +5.1% held-out gain whose interval includes zero. That model's
+held-out MAE was 3.1% worse than plain TabPFN's. The rule is conservative on purpose: in this
+setting, a CV gain that rests on eight days needs the held-out year to confirm it.
+
+## In production
+
+```bash
+autofit-gate retrain examples/nyc_pm25/gate.toml     # weekly: split, Autofit, audit, decide
+python -m examples.nyc_pm25.nightly --gate runs/nyc_pm25 --design forward --site site
+```
+
+The nightly job takes AirNow's daily files for the last 28 days and the Open-Meteo forecast. It
+builds the day's row and predicts it with whatever model the gate deployed. It writes
+`site/forecast.json` and `site/index.html`, and raises an alert from the US EPA's "unhealthy for
+sensitive groups" level (35.5 µg/m³) up. Its first run, for 2026-12-05:
+
+```json
+{"for": "2026-12-05", "pm25_forecast": 10.7, "category": "Moderate", "alert": false,
+ "model": "tabpfn", "session": "e65bab", "design": "forward",
+ "gate_reason": "Autofit's model is not better than plain TabPFN on the lockbox"}
+```
+
+`deploy/systemd/` has the timers (retrain on Sunday nights, forecast at 01:30 New York time).
+`.github/workflows/nightly.yml` runs the forecast on GitHub Actions with only a TabPFN token.
+The retrain needs Autofit's agent, so it runs where Claude Code is logged in. Exit code 3 counts
+as success: keeping the baseline is a decision, not a failure.
+
+## Upstream
+
+Autofit trains every fold of a `fold` column on all the other folds, later ones included, and
+recommends a single latest-period holdout for rows in time order. The fork in
+[PabloAlo/autofit](https://github.com/PabloAlo/autofit/tree/time-ordered-folds) adds
+`--fold-order time` (`fold_order: "time"` in the MCP tool). Each fold then trains only on the
+earlier folds and the negative rows. The change runs through the CLI, MCP, host checks, the
+status JSON, the report and the skill text, with tests (the full suite passes: 1,189 tests). D3
+ran on it. Issue and pull request: see `upstream/`.
+
+## Honest notes
+
+- One session per design. Autofit's agent is not deterministic, so the D1-D2-D3 comparison is
+  one draw each. The shake-up within each session, over 13-14 experiments, is the sturdier
+  evidence.
+- 365 held-out days give wide intervals: none of the three held-out gains is clearly different
+  from zero.
+- The historical rows use ERA5 weather of the day itself (perfect prognosis). The nightly job uses
+  the forecast, which is worse, so live errors will be larger than the held-out ones.
+- The nightly job uses AirNow's preliminary values; the model was trained on the EPA's final ones.
+- RMSE was the session metric because it is Autofit's default for regression. On a series with
+  rare extremes it lets a few days choose the model. The gate catches that after the fact. A
+  metric chosen with the user up front would be the better fix.
+- The agent's spend (Autofit's own estimate, which it says comes out low): 0.82, 0.72 and 0.86 USD.
+  Each session took about five minutes.
+
+## Reproduce
+
+```bash
+uv venv && uv pip install -e ".[autofit]"         # or install into your Autofit environment
+python -m examples.nyc_pm25.prepare                # EPA + Open-Meteo -> data/nyc_pm25.csv
+for d in holdout years forward; do
+  autofit-gate split data/nyc_pm25.csv --out runs/nyc_pm25 --time-column date \
+      --lockbox-start 2025-06-01 --design $d --first-year 2018
+  autofit-gate start runs/nyc_pm25 --design $d --target pm25 --context-file examples/nyc_pm25/context.md \
+      --metric rmse --max-iterations 15 --model claude-opus-5-5 --max-cost 6 --wait
+  autofit-gate audit runs/nyc_pm25 --design $d --target pm25
+  autofit-gate decide runs/nyc_pm25 --design $d
+done
+python -m autofit_gate.report runs/nyc_pm25        # figures and runs/nyc_pm25/summary.json
+```
+
+D3 needs the fork's `--fold-order time`: set `AUTOFIT_BIN` to its `autofit`. Needs a TabPFN token
+(`TABPFN_TOKEN`) and a Claude Code login.
+
+## Files
+
+| Path | What |
+|---|---|
+| `autofit_gate/` | the gate: `split`, `autofit_cli` (the CLI wrapper), `audit`, `decide`, `report`, `export`, `cli` |
+| `examples/nyc_pm25/` | the task: data sources, table builder, Autofit context, nightly job, retrain config |
+| `prereg/PREREGISTRATION.md` | the plan, committed before the sessions |
+| `runs/nyc_pm25/` | splits, audits (`audit_*/experiments.csv`, `decision.json`), Autofit's session reports and the agent's scripts (`published/`), `summary.json` |
+| `figures/` | the figures above |
+| `deploy/`, `.github/workflows/` | systemd timers and the GitHub Actions workflow |
+
+## Licence and data
+
+Code: Apache-2.0 (`LICENSE`). EPA AQS and AirNow data: US government, public domain. Weather:
+Open-Meteo (CC BY 4.0), ERA5 (Copernicus Climate Change Service, Hersbach et al. 2020).

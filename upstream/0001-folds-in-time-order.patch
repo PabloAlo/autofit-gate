@@ -1,0 +1,505 @@
+From 980371e906ec759a05bca08e8cfa23aeb5f6a4c1 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Pablo=20Alonso=20Gonz=C3=A1lez?=
+ <169110063+PabloAlo@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 21:32:54 +0100
+Subject: [PATCH] Folds in time order: each fold trains only on earlier folds
+ (--fold-order time)
+
+---
+ skills/autofit/SKILL.md            |  6 ++-
+ src/autofit/core/autofit.py        |  9 +++++
+ src/autofit/core/evaluate.py       | 37 +++++++++++++++--
+ src/autofit/core/prompt.py         | 14 +++++++
+ src/autofit/core/report_facts.py   |  1 +
+ src/autofit/core/report_html.py    |  4 +-
+ src/autofit/session/cli.py         |  9 +++++
+ src/autofit/session/control.py     |  3 ++
+ src/autofit/session/fingerprint.py |  2 +
+ src/autofit/session/host.py        | 15 +++++++
+ src/autofit/session/mcp_server.py  | 10 +++++
+ src/autofit/session/sessions.py    |  2 +-
+ tests/core/test_evaluate.py        | 65 ++++++++++++++++++++++++++++++
+ tests/session/test_cli.py          |  8 ++++
+ tests/session/test_host.py         | 16 ++++++++
+ 15 files changed, 194 insertions(+), 7 deletions(-)
+
+diff --git a/skills/autofit/SKILL.md b/skills/autofit/SKILL.md
+index 029a56a..e894c43 100644
+--- a/skills/autofit/SKILL.md
++++ b/skills/autofit/SKILL.md
+@@ -512,7 +512,7 @@ defaults.
+ | --- | --- |
+ | Independent rows | "8 folds, once (Recommended)"; under 30,000 rows only: "8 folds, repeated <n> times with new shuffles", with <n> the repeats `auto` gives this table (5 under 2,500 rows, 3 under 10,000, 2 under 30,000), passed as `cv_repeats: "auto"` (steadier scores, so a gain is less likely to be noise, but each repeat takes about as much time and TabPFN tokens again); "One fold only (fastest, an eighth of the TabPFN tokens, noisiest; the ensemble sees that fold only)" |
+ | Per entity, or a `fold` column | "All folds (Recommended)"; "The first fold only (fastest, the TabPFN tokens of one fold, noisiest)". No repeats: predefined folds are the same every time, so Autofit runs them once |
+-| Ordered in time | no question: the time holdout is one fold |
++| Ordered in time | "The latest rows (Recommended: one fold, fastest, noisiest)"; when the rows span several years or seasons, also "Several periods, each predicted from the rows before it (steadier: one unusual period does not decide alone; each period costs a fold)" |
+ 
+ Each fold is one TabPFN prediction, so the tokens grow with every fold and
+ repeat. On a small table the folds run at the same time, so more of them add
+@@ -539,6 +539,10 @@ Independent rows: pass `cv_folds`, `cv_repeats` (a number or `"auto"`) or
+   period the user names) fold `0` and every earlier row `-1`: one validation
+   fold, so the scores are noisier; say so once, at setup, not in updates or the
+   report. Count the rows before you name a period or a share in a question.
++- Several periods in time order: number the periods `0, 1, 2, ...` from the
++  earliest validated one (a year, a season) and give every row before them `-1`,
++  then pass `fold_order: "time"` (CLI: `--fold-order time`): each period is
++  predicted by a model trained only on the rows before it, never on later ones.
+ - Write the copy next to the original as `<name>_folds.csv`, never change the
+   user's file, and tell them its name and how many rows each fold has. If that
+   file exists, write `<name>_folds_2.csv` (or the next free number); never
+diff --git a/src/autofit/core/autofit.py b/src/autofit/core/autofit.py
+index b3af6b1..2f913ca 100644
+--- a/src/autofit/core/autofit.py
++++ b/src/autofit/core/autofit.py
+@@ -277,6 +277,10 @@ class Autofit(BaseEstimator):
+             `single_fold=True`.
+         single_fold: If True, score a single fold for faster iteration
+             (default: False).
++        fold_order: How the folds of a `fold` column train: `"any"` (default),
++            each fold on all other rows; `"time"`, the fold values are periods
++            in time order and each fold trains only on the earlier folds and the
++            negative rows. Only with a `fold` column.
+         shuffle: If True, shuffle the training data before fitting and
+             predicting, against leakage through the row order (default: False).
+         random_state: Seed for `shuffle` (default: 42). The cross-validation
+@@ -320,6 +324,7 @@ class Autofit(BaseEstimator):
+         n_repeats: int | str = 1,
+         n_splits: int = 8,
+         single_fold: bool = False,
++        fold_order: str = "any",
+         shuffle: bool = False,
+         random_state: int = 42,
+         effort: str = DEFAULT_EFFORT,
+@@ -346,6 +351,9 @@ class Autofit(BaseEstimator):
+         self.n_repeats = n_repeats
+         self.n_splits = n_splits
+         self.single_fold = single_fold
++        if fold_order not in ("any", "time"):
++            raise ValueError(f"fold_order must be 'any' or 'time', not {fold_order!r}")
++        self.fold_order = fold_order
+         self.shuffle = shuffle
+         self.random_state = random_state
+         self.effort = effort
+@@ -697,6 +705,7 @@ class Autofit(BaseEstimator):
+                 single_fold=self.single_fold,
+                 n_repeats=self.n_repeats,
+                 n_splits=self.n_splits,
++                fold_order=self.fold_order,
+                 timeout=self.timeout,
+                 context=context,
+                 custom_metric_path=custom_metric_path,
+diff --git a/src/autofit/core/evaluate.py b/src/autofit/core/evaluate.py
+index 841f043..edae654 100644
+--- a/src/autofit/core/evaluate.py
++++ b/src/autofit/core/evaluate.py
+@@ -1152,11 +1152,16 @@ def _extract_fold_column(X: pd.DataFrame) -> tuple[pd.DataFrame, np.ndarray | No
+ 
+ def _predefined_fold_splits(
+     fold_values: np.ndarray,
++    *,
++    time_order: bool = False,
+ ) -> Iterator[tuple[np.ndarray, np.ndarray]]:
+     """Yield `(train_idx, val_idx)` for each unique non-negative fold value.
+ 
+     Rows with negative fold values are always assigned to train and never
+-    appear in a validation set.
++    appear in a validation set. Each fold trains on every other row; with
++    `time_order` the fold values are periods in time order, and each fold
++    trains only on the earlier folds and the negative rows (a backtest that
++    never trains on the future).
+     """
+     unique = sorted({int(v) for v in fold_values if v >= 0})
+     if not unique:
+@@ -1165,7 +1170,16 @@ def _predefined_fold_splits(
+         )
+     for f in unique:
+         val_idx = np.where(fold_values == f)[0]
+-        train_idx = np.where(fold_values != f)[0]
++        if time_order:
++            train_idx = np.where(fold_values < f)[0]
++            if not len(train_idx):
++                raise ValueError(
++                    f"fold {f} has no earlier rows to train on: with folds in time "
++                    "order, give the earliest rows a negative fold value (they only "
++                    "train)."
++                )
++        else:
++            train_idx = np.where(fold_values != f)[0]
+         yield train_idx, val_idx
+ 
+ 
+@@ -1303,6 +1317,13 @@ def evaluate(
+ 
+     X, fold_values = _extract_fold_column(X)
+     use_predefined_folds = fold_values is not None
++    # Folds in time order (`fold_order: "time"` in the session's CV setup): each
++    # fold trains only on the earlier folds and the negative rows.
++    time_order = (
++        use_predefined_folds
++        and read_json(Path(experiments_dir) / "_cv_config.json").get("fold_order")
++        == "time"
++    )
+     _check_cv_config(
+         experiments_dir,
+         n_splits,
+@@ -1320,7 +1341,13 @@ def evaluate(
+         print(
+             f"  Using predefined folds from 'fold' column: "
+             f"{sorted({int(v) for v in fold_values if v >= 0})} "
+-            f"(negative values pinned to train)"
++            f"(negative values pinned to train"
++            + (
++                "; in time order, each fold trains on earlier folds only"
++                if time_order
++                else ""
++            )
++            + ")"
+         )
+     elif n_repeats == "auto":
+         n_repeats = _auto_n_repeats(len(X))
+@@ -1365,7 +1392,9 @@ def evaluate(
+         for repeat_idx in range(n_repeats):
+             seed = random_state + repeat_idx
+             if use_predefined_folds:
+-                splits = list(_predefined_fold_splits(fold_values))
++                splits = list(
++                    _predefined_fold_splits(fold_values, time_order=time_order)
++                )
+             elif is_classification:
+                 cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+                 splits = list(cv.split(X, y_for_split))
+diff --git a/src/autofit/core/prompt.py b/src/autofit/core/prompt.py
+index 06d4788..4a6aed4 100644
+--- a/src/autofit/core/prompt.py
++++ b/src/autofit/core/prompt.py
+@@ -527,6 +527,7 @@ def setup_working_directory(
+     single_fold: bool = False,
+     n_repeats: int | str = 1,
+     n_splits: int = 8,
++    fold_order: str = "any",
+     timeout: int = 1800,
+     context: str | None = None,
+     custom_metric_path: str | None = None,
+@@ -544,6 +545,9 @@ def setup_working_directory(
+     read the rows to predict (`unlabeled_rows`): each fold's validation rows in
+     cross-validation, the test set in the final model.
+ 
++    `fold_order`: `"time"` when the `fold` column's values are periods in time
++    order: each fold trains only on the earlier folds and the negative rows.
++
+     Returns (session_dir, baseline_score).
+     """
+     working_dir = Path(working_dir)
+@@ -610,6 +614,8 @@ def setup_working_directory(
+     }
+     if test_set:
+         cv_config["test_set"] = True
++    if predefined and fold_order == "time":
++        cv_config["fold_order"] = "time"
+     cv_args = f"    single_fold={single_fold},\n" + (
+         "    # The folds come from the data's `fold` column."
+         if predefined
+@@ -916,6 +922,14 @@ def setup_working_directory(
+             "and any negative value (e.g. `-1`) is pinned to train. The column is "
+             "auto-dropped before fitting, so do not reference it as a feature.\n"
+         )
++        if fold_order == "time":
++            fold_section += (
++                "The folds are periods in time order: each fold is predicted by a "
++                "model trained only on the earlier folds and the negative rows, "
++                "never on later rows, as the final model will predict rows that "
++                "come after all of them. Every fold's score counts, the early ones "
++                "with less history to learn from.\n"
++            )
+ 
+     custom_metric_section = ""
+     if custom_metric_info:
+diff --git a/src/autofit/core/report_facts.py b/src/autofit/core/report_facts.py
+index ddbefe4..35635e1 100644
+--- a/src/autofit/core/report_facts.py
++++ b/src/autofit/core/report_facts.py
+@@ -544,6 +544,7 @@ def build_facts(
+             "n_splits": cv.get("n_splits"),
+             "n_repeats": cv.get("n_repeats"),
+             "single_fold": bool(cv.get("single_fold")),
++            "fold_order": cv.get("fold_order") or "any",
+         },
+         "context": context,
+         "rows": rows,
+diff --git a/src/autofit/core/report_html.py b/src/autofit/core/report_html.py
+index 331a14d..27c6439 100644
+--- a/src/autofit/core/report_html.py
++++ b/src/autofit/core/report_html.py
+@@ -503,7 +503,9 @@ def _band(facts: dict) -> str:
+             f'<div style="font-size:14px">{e(note)}</div></div>'
+         )
+     metric, cv = facts["metric"], facts.get("cv") or {}
+-    if cv.get("single_fold"):
++    if cv.get("fold_order") == "time":
++        how = "on folds in time order, each trained only on earlier rows"
++    elif cv.get("single_fold"):
+         how = "on one held-out fold of the training data"
+     elif cv.get("n_splits"):
+         repeats = cv.get("n_repeats") or 1
+diff --git a/src/autofit/session/cli.py b/src/autofit/session/cli.py
+index 9236797..f8271fb 100644
+--- a/src/autofit/session/cli.py
++++ b/src/autofit/session/cli.py
+@@ -135,6 +135,7 @@ def _fit_config(args: argparse.Namespace) -> dict:
+             "n_splits": args.cv_folds,
+             "n_repeats": args.cv_repeats,
+             "single_fold": args.single_fold or None,
++            "fold_order": args.fold_order,
+             "timeout": args.experiment_timeout,
+         }.items()
+         if v is not None
+@@ -833,6 +834,14 @@ def _parser() -> argparse.ArgumentParser:
+         action="store_true",
+         help="score every experiment on the first fold only: faster, noisier",
+     )
++    start.add_argument(
++        "--fold-order",
++        choices=["any", "time"],
++        help="with a `fold` column: any (default), each fold trains on all other "
++        "rows; time, the values are periods in time order and each fold trains "
++        "only on the earlier folds and the negative rows (a backtest that never "
++        "trains on the future)",
++    )
+     start.add_argument(
+         "--test-set",
+         metavar="PATH",
+diff --git a/src/autofit/session/control.py b/src/autofit/session/control.py
+index a94312c..0c3d02d 100644
+--- a/src/autofit/session/control.py
++++ b/src/autofit/session/control.py
+@@ -2264,6 +2264,9 @@ def _setup(meta: dict, progress: AutofitProgress) -> dict:
+             "repeats_auto": auto,
+             "single_fold": single,
+             "fold_column": profile.get("fold_column"),
++            "fold_order": (cv.get("fold_order") or "any")
++            if profile.get("fold_column")
++            else None,
+         },
+         "rows": profile.get("rows"),
+         "features": profile.get("features"),
+diff --git a/src/autofit/session/fingerprint.py b/src/autofit/session/fingerprint.py
+index 7616af9..51f614a 100644
+--- a/src/autofit/session/fingerprint.py
++++ b/src/autofit/session/fingerprint.py
+@@ -129,6 +129,8 @@ def cv_key(
+     else:
+         values = pd.Series(np.asarray(folds))
+         settings["single_fold"] = bool(config.get("single_fold"))
++        if config.get("fold_order") == "time":
++            settings["fold_order"] = "time"
+         settings["folds"] = hashlib.sha256(
+             pd.util.hash_pandas_object(values, index=False).to_numpy().tobytes()
+         ).hexdigest()
+diff --git a/src/autofit/session/host.py b/src/autofit/session/host.py
+index e9861a6..0829ade 100644
+--- a/src/autofit/session/host.py
++++ b/src/autofit/session/host.py
+@@ -1382,6 +1382,10 @@ class Host:
+             raise CommandError(f"n_repeats must be at least 1 or auto, not {repeats!r}")
+         if not isinstance(config.get("single_fold", False), bool):
+             raise CommandError("single_fold must be true or false")
++        if config.get("fold_order", "any") not in ("any", "time"):
++            raise CommandError(
++                f"fold_order must be any or time, not {config.get('fold_order')!r}"
++            )
+         timeout = config.get("timeout", 1800)
+         if not isinstance(timeout, int) or isinstance(timeout, bool) or timeout < 60:
+             raise CommandError(
+@@ -2448,12 +2452,23 @@ def check_data(X: pd.DataFrame, y: pd.Series, config: dict) -> None:
+             )
+         values = pd.to_numeric(X[folds[0]], errors="coerce")
+         n_folds = values[values >= 0].nunique()
++        if config.get("fold_order") == "time" and not (values < 0).any():
++            # Each fold trains on the earlier ones: the earliest needs rows before it.
++            raise ValueError(
++                f"the {folds[0]!r} column is in time order, so each fold trains "
++                "only on earlier rows, and the earliest fold has none: give the "
++                "earliest rows a negative value (they only train)"
++            )
+         if n_folds < 1 or (n_folds == 1 and not (values < 0).any()):
+             raise ValueError(
+                 f"the {folds[0]!r} column validates on no fold with rows left to "
+                 "train on: give at least 2 folds, or 1 fold and the training rows "
+                 "a negative value"
+             )
++    elif config.get("fold_order") == "time":
++        raise ValueError(
++            "fold_order time needs a `fold` column: the periods, in time order"
++        )
+     elif not config.get("single_fold") and len(X) < 2 * (
+         n_splits := int(config.get("n_splits") or 8)
+     ):
+diff --git a/src/autofit/session/mcp_server.py b/src/autofit/session/mcp_server.py
+index 651e25d..0abb160 100644
+--- a/src/autofit/session/mcp_server.py
++++ b/src/autofit/session/mcp_server.py
+@@ -280,6 +280,15 @@ def start_session(
+             "noisier; the ensemble sees that fold only."
+         ),
+     ] = False,
++    fold_order: Annotated[
++        Literal["any", "time"] | None,
++        Field(
++            description="With a `fold` column: any (null), each fold trains on all "
++            "other rows; time, the values are periods in time order and each "
++            "fold trains only on the earlier folds and the negative rows (a "
++            "backtest that never trains on the future)."
++        ),
++    ] = None,
+     test_set: Annotated[
+         str | None,
+         Field(
+@@ -343,6 +352,7 @@ def start_session(
+             "n_splits": cv_folds,
+             "n_repeats": cv_repeats,
+             "single_fold": single_fold or None,
++            "fold_order": fold_order,
+             "timeout": experiment_timeout_s,
+         }.items()
+         if v is not None
+diff --git a/src/autofit/session/sessions.py b/src/autofit/session/sessions.py
+index a8dbfcd..cd443d2 100644
+--- a/src/autofit/session/sessions.py
++++ b/src/autofit/session/sessions.py
+@@ -285,7 +285,7 @@ def setup_line(meta: dict) -> str:
+             f"first of {folds} predefined folds"
+             if config.get("single_fold")
+             else f"{folds} predefined folds"
+-        )
++        ) + (" in time order" if config.get("fold_order") == "time" else "")
+     elif config.get("single_fold"):
+         cv = "single split"
+     else:
+diff --git a/tests/core/test_evaluate.py b/tests/core/test_evaluate.py
+index ceb7478..5274979 100644
+--- a/tests/core/test_evaluate.py
++++ b/tests/core/test_evaluate.py
+@@ -762,6 +762,71 @@ def test__predefined_fold_splits__negative_values__train_only() -> None:
+     assert all({2, 5} <= set(train.tolist()) for train, _ in splits)
+ 
+ 
++def test__predefined_fold_splits__time_order__each_fold_trains_on_earlier_rows() -> (
++    None
++):
++    splits = list(
++        _predefined_fold_splits(np.array([-1, -1, 0, 0, 1, 1, 2]), time_order=True)
++    )
++
++    assert [val.tolist() for _, val in splits] == [[2, 3], [4, 5], [6]]
++    assert [train.tolist() for train, _ in splits] == [
++        [0, 1],
++        [0, 1, 2, 3],
++        [0, 1, 2, 3, 4, 5],
++    ]
++
++
++def test__predefined_fold_splits__time_order_no_earlier_rows__refused() -> None:
++    with pytest.raises(ValueError, match="no earlier rows to train on"):
++        list(_predefined_fold_splits(np.array([0, 0, 1, 1]), time_order=True))
++
++
++class _LatestRowClassifier(_StubClassifier):
++    """Notes the latest row (`a`) each fit trains on."""
++
++    latest: list[int] = []
++
++    def fit(self, X: object, y: object) -> "_StubClassifier":
++        _LatestRowClassifier.latest.append(int(pd.DataFrame(X)["a"].max()))
++        return super().fit(X, y)
++
++
++@pytest.mark.parametrize(("fold_order", "latest"), [("time", 15), ("any", 23)])
++def test__evaluate__fold_order__time_never_trains_on_later_rows(
++    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fold_order: str, latest: int
++) -> None:
++    monkeypatch.setattr(
++        evaluate_mod, "allowed_model_classes", lambda: (_LatestRowClassifier,)
++    )
++    monkeypatch.setattr(evaluate_mod.server_cv, "enabled", lambda: False)
++    cv = {"single_fold": False} | (
++        {"fold_order": "time"} if fold_order == "time" else {}
++    )
++    (tmp_path / "_cv_config.json").write_text(json.dumps(cv))
++    X = pd.DataFrame({"a": range(24), "fold": [-1] * 8 + [0] * 8 + [1] * 8})
++    y = pd.Series([0, 1] * 12, name="target")
++    exp_dir = tmp_path / "001_test"
++    exp_dir.mkdir()
++    _LatestRowClassifier.latest = []
++
++    record = evaluate(
++        Pipeline([("model", _LatestRowClassifier())]),
++        X=X,
++        y=y,
++        task="classification",
++        metric="roc_auc",
++        experiment_name="test",
++        experiment_dir=str(exp_dir),
++    )
++
++    assert record["status"] == "success"
++    # Fold 0 (rows 8-15) trains on rows 0-7 in time order, fold 1 on rows 0-15;
++    # in any order fold 0 also trains on the later fold 1 (rows 16-23).
++    assert max(_LatestRowClassifier.latest) == latest
++    assert 7 in _LatestRowClassifier.latest or fold_order == "any"
++
++
+ @pytest.mark.parametrize(
+     ("n_cells", "cap", "expected"),
+     [
+diff --git a/tests/session/test_cli.py b/tests/session/test_cli.py
+index 7e07c6a..b69da6a 100644
+--- a/tests/session/test_cli.py
++++ b/tests/session/test_cli.py
+@@ -325,9 +325,17 @@ def test__start__cv_options__into_the_fit_config() -> None:
+         ["start", "x.csv", "--target", "y", "--cv-folds", "5", "--cv-repeats", "auto"]
+     )
+     single = _parser().parse_args(["start", "x.csv", "--target", "y", "--single-fold"])
++    timed = _parser().parse_args(
++        ["start", "x.csv", "--target", "y", "--fold-order", "time"]
++    )
+ 
+     assert _fit_config(args) == {"n_splits": 5, "n_repeats": "auto"}
+     assert _fit_config(single) == {"single_fold": True}
++    assert _fit_config(timed) == {"fold_order": "time"}
++    with pytest.raises(SystemExit):
++        _parser().parse_args(
++            ["start", "x.csv", "--target", "y", "--fold-order", "later"]
++        )
+     with pytest.raises(SystemExit):
+         _parser().parse_args(["start", "x.csv", "--target", "y", "--cv-folds", "1"])
+ 
+diff --git a/tests/session/test_host.py b/tests/session/test_host.py
+index bd15e86..b03482c 100644
+--- a/tests/session/test_host.py
++++ b/tests/session/test_host.py
+@@ -1351,6 +1351,22 @@ def test__check_data__predefined_folds__their_count_not_n_splits(
+         check_data(two.drop(columns="fold"), y, {"task": "regression"})
+ 
+ 
++def test__check_data__folds_in_time_order__the_earliest_needs_rows_before_it() -> None:
++    import pandas as pd
++
++    from autofit.session.host import check_data
++
++    y = pd.Series([0.1 * i for i in range(12)])
++    years = pd.DataFrame({"x": range(12), "fold": [-1] * 4 + [0] * 4 + [1] * 4})
++    config = {"task": "regression", "fold_order": "time"}
++
++    check_data(years, y, config)
++    with pytest.raises(ValueError, match="the earliest fold has none"):
++        check_data(years.assign(fold=[0] * 6 + [1] * 6), y, config)
++    with pytest.raises(ValueError, match="needs a `fold` column"):
++        check_data(years.drop(columns="fold"), y, config)
++
++
+ def test__data_profile__mixed_frame__kinds_missing_and_classes(tmp_path: Path) -> None:
+     import pandas as pd
+ 
+-- 
+2.43.0
+

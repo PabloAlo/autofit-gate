@@ -4,3 +4,6 @@ __pycache__/
 data/raw/aqs/
 runs/*/sessions/
 runs/*/audit_*/lockbox_preds/
+data/live/
+*.egg-info/
+runs/*/session_reports/

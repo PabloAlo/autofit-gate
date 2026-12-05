@@ -1,0 +1,18 @@
+{
+  "deploy": "tabpfn",
+  "exit_code": 3,
+  "reason": "Autofit's model is not better than plain TabPFN on the lockbox",
+  "lockbox_gain": -0.03626332903954932,
+  "lockbox_gain_interval": [
+    -0.10375568296826511,
+    0.0360088101090029
+  ],
+  "cv_gain_concentration": 1.1957925128148756,
+  "rule": {
+    "concentration_limit": 0.5,
+    "top_share": 0.01,
+    "bootstrap": 2000,
+    "block_days": 7,
+    "level": 0.9
+  }
+}

@@ -1,0 +1,18 @@
+# autofit-gate retrain examples/nyc_pm25/gate.toml
+# The weekly job: rebuild the table, hold out the latest year, let Autofit work on the rest with
+# folds that only look back, audit every experiment on the held-out year, and decide what serves.
+data = "data/nyc_pm25.csv"
+out = "runs/nyc_pm25_weekly"
+time_column = "date"
+target = "pm25"
+lockbox_start = "2025-06-01"     # move it forward with the data: the latest 12 months
+design = "forward"
+first_year = 2018
+context_file = "examples/nyc_pm25/context.md"
+
+[autofit]
+metric = "rmse"
+max_iterations = 15
+model = "claude-opus-5-5"
+max_cost = 6
+max_hours = 3
