@@ -19,17 +19,10 @@ from scipy import stats
 
 from .audit import session_paths
 
-BLUE, ORANGE, AQUA, YELLOW = "#257de0", "#f47230", "#00b894", "#f2a600"
-INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
-DESIGN_COLOR = {"holdout": ORANGE, "years": AQUA, "forward": BLUE}
-DESIGN_LABEL = {"holdout": "D1 holdout (latest 20%)", "years": "D2 leave one year out",
-                "forward": "D3 forward (past only)"}
-plt.rcParams.update({
-    "font.size": 11, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
-    "ytick.color": MUTED, "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.8,
-    "axes.spines.top": False, "axes.spines.right": False, "legend.frameon": False,
-    "figure.dpi": 150, "savefig.bbox": "tight",
-})
+from . import retro
+
+WIDTH = 190 / 25.4
+DESIGNS = ["holdout", "years", "forward"]
 
 
 def load(out: Path, design: str) -> dict | None:
@@ -69,88 +62,110 @@ def final_members(out: Path, design: str, sid: str) -> dict:
     return json.loads(f.read_text()).get("weights", {}) if f.exists() else {}
 
 
+def fig_series(out: Path, data_csv: Path, target: str, path: Path) -> None:
+    """(a) The series and its one extreme episode; (b) which days validate in each design."""
+    df = pd.read_csv(data_csv, parse_dates=["date"])
+    fig, (ax, ax2) = plt.subplots(2, 1, figsize=(WIDTH, 3.9), sharex=True,
+                                  gridspec_kw={"height_ratios": [2.3, 1.0], "hspace": 0.38})
+    lock = json.loads((out / "split_forward.json").read_text())["lockbox"]
+    l0, l1 = pd.Timestamp(lock[0]), pd.Timestamp(lock[1]) + pd.Timedelta(days=1)
+    ax.axvspan(l0, l1, facecolor="white", edgecolor=retro.CYAN, hatch="////", lw=0.0, zorder=0)
+    ax.plot(df["date"], df[target], color=retro.BLACK, lw=0.5)
+    peak = df.loc[df[target].idxmax()]
+    ax.annotate(f"wildfire smoke, {peak[target]:.1f} \u00b5g/m$^3$ on {peak['date']:%d %b %Y}",
+                xy=(peak["date"], peak[target]), xytext=(peak["date"] - pd.Timedelta(days=1500), 175),
+                arrowprops=dict(arrowstyle="->", color=retro.BLACK, lw=0.8), fontsize=8)
+    ax.text(l0 + (l1 - l0) / 2, 150, "held out\n(private\nleaderboard)", ha="center", fontsize=8,
+            bbox=dict(facecolor="white", edgecolor=retro.BLACK, lw=0.6, pad=2))
+    ax.set_ylabel("PM$_{2.5}$ at Queens College\n(\u00b5g/m$^3$, daily mean)")
+    ax.set_ylim(0, 215)
+    retro.title(ax, "a", "The series Autofit sees, and the year it never sees")
+    # (b) one row per design: validated days filled, training-only days open, held-out year hatched
+    for row, d in enumerate(reversed(DESIGNS)):
+        info = json.loads((out / f"split_{d}.json").read_text())
+        st = retro.DESIGN[d]
+        for f, seg in info["folds"].items():
+            x0, x1 = pd.Timestamp(seg["from"]), pd.Timestamp(seg["to"]) + pd.Timedelta(days=1)
+            if int(f) < 0:
+                ax2.barh(row, (x1 - x0).days, left=x0, height=0.6, facecolor="white", edgecolor=st["color"], lw=0.8)
+            else:
+                ax2.barh(row, (x1 - x0).days, left=x0, height=0.6, facecolor=st["color"],
+                         edgecolor=retro.BLACK, lw=0.5, alpha=0.85 if int(f) % 2 else 1.0)
+        ax2.barh(row, (l1 - l0).days, left=l0, height=0.6, facecolor="white", edgecolor=retro.CYAN,
+                 hatch="////", lw=0.8)
+    ax2.set_yticks(range(3), [retro.DESIGN[d]["label"] for d in reversed(DESIGNS)])
+    ax2.set_ylim(-0.6, 2.6)
+    ax2.tick_params(axis="y", length=0)
+    retro.title(ax2, "b", "")
+    ax2.set_title("(b) Validation folds (filled), training only (open), held out (hatched)", fontsize=9)
+    ax2.set_xlim(pd.Timestamp("2015-01-01"), pd.Timestamp("2026-07-01"))
+    fig.savefig(path)
+    plt.close(fig)
+
+
 def fig_shakeup(data: dict, path: Path, out: Path | None = None) -> list[dict]:
-    designs = [d for d in ["holdout", "years", "forward"] if data.get(d) is not None]
-    fig, axes = plt.subplots(1, len(designs), figsize=(4.2 * len(designs), 4.4), sharey=True, squeeze=False)
+    designs = [d for d in DESIGNS if data.get(d) is not None]
+    fig, axes = plt.subplots(1, len(designs), figsize=(WIDTH, 2.7), sharex=True, sharey=True, squeeze=False)
     rhos = []
-    for ax, d in zip(axes[0], designs):
+    for i, (ax, d) in enumerate(zip(axes[0], designs)):
+        st = retro.DESIGN[d]
         t = data[d]["experiments"].iloc[1:]          # the baseline is the zero point
-        ax.axhline(0, color=MUTED, lw=1)
-        ax.axvline(0, color=MUTED, lw=1)
-        ax.scatter(100 * t["cv_gain"], 100 * t["lockbox_gain"], s=46, color=DESIGN_COLOR[d],
-                   edgecolor="white", linewidth=1.5, zorder=3)
+        ax.axhline(0, color=retro.BLACK, lw=0.7, ls="--")
+        ax.axvline(0, color=retro.BLACK, lw=0.7, ls="--")
+        ax.plot(100 * t["cv_gain"], 100 * t["lockbox_gain"], ls="none", marker=st["marker"],
+                color=st["color"], mfc="white" if d == "holdout" else st["color"], mew=1.3, ms=5.5)
         members = final_members(out, d, data[d]["sid"]) if out is not None else {}
         top = max(members, key=members.get) if members else None
         if top is not None and top in set(t["experiment"]):
             r = t[t["experiment"] == top].iloc[0]
-            ax.scatter([100 * r["cv_gain"]], [100 * r["lockbox_gain"]], s=170, facecolor="none",
-                       edgecolor=INK, linewidth=1.5, zorder=4)
-            ax.annotate("Autofit's pick", (100 * r["cv_gain"], 100 * r["lockbox_gain"]), xytext=(-10, -16),
-                        textcoords="offset points", ha="right", fontsize=9, color=INK)
-        rho, p = stats.spearmanr(t["cv_gain"], t["lockbox_gain"]) if len(t) > 2 else (np.nan, np.nan)
-        rhos.append({"design": d, "spearman_rho": float(rho), "p": float(p), "n": int(len(t))})
-        ax.set_title(f"{DESIGN_LABEL[d]}\nSpearman ρ = {rho:+.2f} (n = {len(t)})", loc="left", fontsize=10)
-        ax.set_xlabel("CV gain over the baseline (%)")
-    axes[0][0].set_ylabel("Lockbox gain over the baseline (%)")
-    fig.suptitle("Shake-up: does an experiment's CV gain hold on the unseen year?", x=0.01, y=1.06,
-                 ha="left", fontsize=12, color=INK)
+            ax.plot([100 * r["cv_gain"]], [100 * r["lockbox_gain"]], ls="none", marker="o", ms=13,
+                    mfc="none", mec=retro.BLACK, mew=1.2)
+        rho, pval = stats.spearmanr(t["cv_gain"], t["lockbox_gain"]) if len(t) > 2 else (np.nan, np.nan)
+        rhos.append({"design": d, "spearman_rho": float(rho), "p": float(pval), "n": int(len(t))})
+        retro.title(ax, "abc"[i], f"{st['label']}\nSpearman $\\rho$ = {rho:+.2f}, $n$ = {len(t)}".replace("-0.", "\u22120."))
+        ax.set_xlabel("CV gain over plain TabPFN (%)")
+    axes[0][0].set_ylabel("Gain on the held-out year (%)")
+    from matplotlib.lines import Line2D
+    ring = Line2D([], [], ls="none", marker="o", ms=11, mfc="none", mec=retro.BLACK, mew=1.2)
+    fig.legend([ring], ["the experiment Autofit kept as its final model (in D3, the larger member of a 2:1 ensemble)"],
+               loc="upper center", bbox_to_anchor=(0.5, 0.0), fontsize=7.5)
     fig.savefig(path)
     plt.close(fig)
     return rhos
 
 
 def fig_error_share(smoke: list[dict], out: Path, path: Path) -> None:
-    """Share of validation days vs share of the baseline's squared error in June-July 2023."""
-    fig, ax = plt.subplots(figsize=(7, 3.6))
-    labels, y = [], np.arange(len(smoke))
-    for i, s in enumerate(smoke):
+    """Share of validation days vs share of plain TabPFN's squared error in June-July 2023."""
+    fig, ax = plt.subplots(figsize=(WIDTH * 0.72, 2.4))
+    order = [s for d in DESIGNS for s in smoke if s["design"] == d][::-1]
+    for i, s in enumerate(order):
+        st = retro.DESIGN[s["design"]]
         sid = (out / f"session_{s['design']}.txt").read_text().strip()
         train = pd.read_csv(session_paths(out / "sessions", sid)["work"] / "train.csv")
         val = train[train["fold"] >= 0]["date"]
         days = ((val >= "2023-06-01") & (val <= "2023-07-31")).mean()
-        ax.barh(i + 0.18, 100 * days, height=0.34, color=GRID, edgecolor=MUTED)
-        ax.barh(i - 0.18, 100 * s["june_july_2023_share"], height=0.34, color=DESIGN_COLOR[s["design"]])
-        ax.text(100 * days + 1, i + 0.18, f"{100 * days:.1f}% of the validation days", va="center", fontsize=9)
-        ax.text(100 * s["june_july_2023_share"] + 1, i - 0.18,
-                f"{100 * s['june_july_2023_share']:.0f}% of the squared error", va="center", fontsize=9)
-        labels.append(DESIGN_LABEL[s["design"]])
-    ax.set_yticks(y)
-    ax.set_yticklabels(labels)
-    ax.set_xlim(0, 115)
-    ax.set_xlabel("June-July 2023 (wildfire smoke), % of the session's validation")
-    ax.grid(axis="y", visible=False)
-    ax.set_title("Two months of smoke decide what plain TabPFN's validation error is", loc="left", fontsize=11)
+        ax.barh(i + 0.19, 100 * days, height=0.36, facecolor="white", edgecolor=retro.BLACK, hatch="////", lw=0.6)
+        ax.barh(i - 0.19, 100 * s["june_july_2023_share"], height=0.36, facecolor=st["color"],
+                edgecolor=retro.BLACK, lw=0.6)
+        ax.text(100 * days + 1.2, i + 0.19, f"{100 * days:.1f}% of the days", va="center", fontsize=7.5)
+        ax.text(100 * s["june_july_2023_share"] + 1.2, i - 0.19,
+                f"{100 * s['june_july_2023_share']:.0f}% of the squared error", va="center", fontsize=7.5)
+    ax.set_yticks(range(len(order)), [retro.DESIGN[s["design"]]["label"] for s in order])
+    ax.tick_params(axis="y", length=0)
+    ax.set_xlim(0, 118)
+    ax.set_xlabel("June-July 2023, share of each design's validation (%)")
+    ax.set_title("Two months of smoke and plain TabPFN's validation error")
     fig.savefig(path)
     plt.close(fig)
 
 
-def fig_concentration(data: dict, path: Path) -> dict:
-    """Lockbox gain of concentrated vs spread-out experiments (H3)."""
-    rows = []
-    for d, v in data.items():
-        if v is None:
-            continue
-        t = v["experiments"].iloc[1:].copy()
-        t["design"] = d
-        rows.append(t)
-    t = pd.concat(rows, ignore_index=True)
+def concentration_stats(data: dict) -> dict:
+    """Held-out gains of experiments whose CV gain is concentrated vs spread out (H3)."""
+    t = pd.concat([v["experiments"].iloc[1:] for v in data.values() if v is not None], ignore_index=True)
     t = t[t["concentration"].notna()]
     conc = t[t["concentration"] > 0.5]["lockbox_gain"]
     spread = t[t["concentration"] <= 0.5]["lockbox_gain"]
-    test = (stats.mannwhitneyu(conc, spread, alternative="less") if len(conc) and len(spread) else None)
-    fig, ax = plt.subplots(figsize=(6.5, 4))
-    for d in ["holdout", "years", "forward"]:
-        s = t[t["design"] == d]
-        ax.scatter(100 * s["concentration"], 100 * s["lockbox_gain"], s=46, color=DESIGN_COLOR[d],
-                   edgecolor="white", linewidth=1.5, label=DESIGN_LABEL[d], zorder=3)
-    ax.axvline(50, color=MUTED, lw=1, ls="--")
-    ax.axhline(0, color=MUTED, lw=1)
-    ax.set_xlabel("Share of the CV gain from the top 1% of validation days (%)")
-    ax.set_ylabel("Lockbox gain over the baseline (%)")
-    ax.legend(fontsize=9, loc="best")
-    ax.set_title("Experiments whose CV gain rests on a few days", loc="left", fontsize=11)
-    fig.savefig(path)
-    plt.close(fig)
+    test = stats.mannwhitneyu(conc, spread, alternative="less") if len(conc) and len(spread) else None
     return {"n_concentrated": int(len(conc)), "n_spread": int(len(spread)),
             "median_lockbox_gain_concentrated": float(conc.median()) if len(conc) else None,
             "median_lockbox_gain_spread": float(spread.median()) if len(spread) else None,
@@ -175,14 +190,17 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("out")
     p.add_argument("--target", default="pm25")
     p.add_argument("--figures", default="figures")
+    p.add_argument("--data", default="data/nyc_pm25.csv")
     a = p.parse_args(argv)
     out, figs = Path(a.out), Path(a.figures)
     figs.mkdir(exist_ok=True)
+    retro.use()
     data = {d: load(out, d) for d in ["holdout", "years", "forward"]}
     summary = {"smoke": [smoke_share(out, d, a.target) for d in data if data[d] is not None]}
     summary["shakeup"] = fig_shakeup(data, figs / "shakeup.png", out)
     fig_error_share(summary["smoke"], out, figs / "where_the_error_lives.png")
-    summary["concentration"] = fig_concentration(data, figs / "concentration.png")
+    fig_series(out, Path(a.data), a.target, figs / "series_and_designs.png")
+    summary["concentration"] = concentration_stats(data)
     summary["designs"] = {}
     for d, v in data.items():
         if v is None:
