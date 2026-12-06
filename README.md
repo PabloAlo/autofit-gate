@@ -300,7 +300,7 @@ day before, log((y + 1) / (y_yesterday + 1)), the same two forecasts were 35.3 a
 year's RMSE fell from 11.72 to 10.67, and from 3.91 to 3.79 without 6 to 9 June, though the
 relative target overshot on 9 June (50.0 against 14.3). Autofit's agent cannot try this: its
 harness refuses a target-transforming wrapper, and `REGRESSION_Y_PREPROCESS_TRANSFORMS` cannot
-use another column. `upstream/ISSUE_2.md` proposes a session option for it, with the repro
+use another column. [Issue #17](https://github.com/PriorLabs/autofit/issues/17) proposes a session option for it, with the repro
 (`python -m examples.nyc_pm25.ceiling`, two API calls).
 
 ![Second round](figures/second_round.png)
@@ -369,8 +369,9 @@ recommends a single latest-period holdout for rows in time order. The fork in
 `--fold-order time` (`fold_order: "time"` in the MCP tool). Each fold then trains only on the
 earlier folds and the negative rows. The change runs through the CLI, MCP, host checks, the
 status JSON, the report and the skill text, with tests: the full suite of 1,189 passed on
-2026-12-06 (`upstream/fork_tests_2026-12-06.txt`). D3 ran on it. Issue and pull request: see
-`upstream/`. A second issue (`upstream/ISSUE_2.md`) asks for a target relative to a column, with
+2026-12-06 (`upstream/fork_tests_2026-12-06.txt`). D3 ran on it: pull request [PriorLabs/autofit#18](https://github.com/PriorLabs/autofit/pull/18), after
+issue [#16](https://github.com/PriorLabs/autofit/issues/16) with the repro. A second issue,
+[#17](https://github.com/PriorLabs/autofit/issues/17), asks for a target relative to a column, with
 the ceiling repro above.
 
 ## Reproduce

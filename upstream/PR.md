@@ -10,7 +10,7 @@ With a `fold` column, every fold trains on all other folds. For rows in time ord
 training on the future, so the skill recommends a single latest-period holdout, which is noisy and
 can be one unusual period. This adds the usual backtest: give the periods fold values `0, 1, 2, ...`
 in time order and the earliest rows `-1`, start with `--fold-order time`, and each fold is predicted
-by a model trained only on the earlier folds and the negative rows. Issue #(to fill) has a repro on
+by a model trained only on the earlier folds and the negative rows. Issue #16 has a repro on
 public data.
 
 ### What changes
