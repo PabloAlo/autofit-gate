@@ -165,7 +165,31 @@ def p2() -> dict | None:
                                           "rmse_control": M.RMSE.score(y[smoke], ctrl["control"].to_numpy(float)[smoke])},
         "rho_cv_lockbox": _rho(table),
         "steering_replies": json.loads(steer.read_text()) if steer.exists() else None,
+        "exploratory_after_the_audit": _p2_exploratory(lock, y, base, final, ctrl["control"].to_numpy(float)),
     }
+
+
+def _p2_exploratory(lock: pd.DataFrame, y, base, final, ctrl) -> dict:
+    """Not pre-registered, computed once the audit was in: where the held-out gain comes from."""
+    def spread(m):
+        c = (base[m] - y[m]) ** 2 - (final[m] - y[m]) ** 2
+        top = np.argsort(-c)[:4]
+        return {"share_of_squared_error_gain_from_its_4_best_days": float(c[top].sum() / c.sum()),
+                "those_days": sorted(lock["date"][m].iloc[top].tolist()),
+                "share_of_days_improved": float(np.mean(c > 0)),
+                "mae_gain": gain_from_losses(np.abs(base[m] - y[m]), np.abs(final[m] - y[m]), M.MAE)}
+    whole = np.ones(len(y), bool)
+    v1 = lock["date"].between(*V1_DAYS).to_numpy()
+    after = lock["date"].between("2026-01-01", "2026-05-31").to_numpy()
+    c = (base[v1] - y[v1]) ** 2 - (final[v1] - y[v1]) ** 2
+    top = np.argsort(-c)[:8]
+    return {"whole_year": spread(whole), "v1_days": spread(v1),
+            "jan_may_2026_no_table_rows": _gain(y[after], base[after], final[after]),
+            "v1_days_with_the_largest_gain": [
+                {"date": lock["date"][v1].iloc[i], "measured": round(float(y[v1][i]), 1),
+                 "upstate_lag1": round(float(lock["upstate_lag1"][v1].iloc[i]), 1),
+                 "plain_tabpfn": round(float(base[v1][i]), 1), "final": round(float(final[v1][i]), 1),
+                 "control": round(float(ctrl[v1][i]), 1)} for i in top]}
 
 
 def main() -> dict:

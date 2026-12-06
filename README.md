@@ -11,6 +11,9 @@ the decision, so a cron job or a CI step can act on it without anyone opening Cl
 
 I ran it on a real forecasting job: tomorrow's PM2.5 at the Queens College monitor in New York
 City, from 2015 to 2026, a series with one extreme episode (the wildfire smoke of June 2023).
+In four sessions the gate kept plain TabPFN. In the fifth, Autofit also got NASA's GEOS-CF smoke
+forecast as a lookup table and three steering notes kept in the repository. Its model beat plain
+TabPFN by 19.7% RMSE on the held-out year (90% interval +8.6% to +29.1%), and the gate deployed it.
 
 Autofit interface used: the command line (`autofit start / status / wait / score / predict
 --json`), plus Autofit's Python package to reload each experiment's saved pipeline and refit it
@@ -36,9 +39,16 @@ for the held-out year.
   trend column the agent added moved its CV gain from +0.4% to +6.0% and its held-out gain from
   -1.7% to -7.1%. TabPFN's own forecasts stayed inside the range it had seen; a target relative
   to yesterday got past that, and Autofit's harness does not allow one (a new issue).
+- In the same round Autofit got NASA's GEOS-CF smoke forecast as a lookup table, and the gate sent
+  three steering notes kept in the repository. The agent fed the forecast to 10 of its 15
+  experiments, and CV and held-out gains agreed (ρ = +0.69). The final model beat plain TabPFN by
+  19.7% RMSE on the held-out year (90% interval +8.6% to +29.1%) and by 28.8% on the June to
+  December days the forecast covers. Plain TabPFN with two columns of the forecast gained 19.3% on
+  those days, and Autofit's model beat that control by 7.9%.
 - Plain TabPFN itself beat persistence, climatology, XGBoost and Random Forest on that year (RMSE
   3.59 against 4.35 to 7.13).
-- The gate kept plain TabPFN every time (exit code 3). Folds that only look back did not fix the
+- The gate kept plain TabPFN in the first four sessions (exit code 3) and deployed Autofit's model
+  in the fifth, the one with the forecast (exit code 0). Folds that only look back did not fix the
   problem on their own, and neither did a metric that plays down the smoke days.
 
 ![The series and the three designs](figures/series_and_designs.png)
@@ -169,7 +179,7 @@ coloured, Autofit's final model of each design. (b) 27 July to 16 August 2025: m
 Queens College, the forecasts of plain TabPFN, XGBoost and Random Forest, and the upstate mean of the
 day before.*
 
-## Second round: a metric of the job, and TabPFN's ceiling
+## Second round: AQI points, a smoke forecast and TabPFN's ceiling
 
 Written down before it ran ([prereg/PREREGISTRATION_v2.md](prereg/PREREGISTRATION_v2.md), commit
 `730654d`), after the first study's held-out year had been seen. Outcomes in `runs/prereg_v2.json`
@@ -198,6 +208,57 @@ carry it. The validation fold comes after the training rows, as the held-out yea
 column helped on the first and hurt on the second. In the RMSE session for D1 the agent had
 dropped its time index because "every forecast day lies beyond the training dates". The final
 model was also worse in RMSE (-9.6%).
+
+### P2: a smoke forecast table and three steering notes
+
+NASA's GEOS-CF system forecasts surface PM2.5 five days ahead on a 0.25° grid (Keller et al.
+2021). `examples/nyc_pm25/geoscf.py` takes, for each day D, the run issued at 12z on D-1, which is
+out by the evening before, and keeps five cells: the city's, and four to the north and north-west.
+`tables/geoscf_nyc.csv` holds the hourly forecast for 2,069 days,
+2020-04-25 to 2025-12-31. Eight runs whose time axis is corrupt on NASA's server are left out
+(`tables/geoscf_check.json`). Over the selection days the city cell's daily mean forecast averaged
+33.9 µg/m³ against 8.2 measured, and its Spearman correlation with the monitor was 0.53 on the
+same day and 0.26 and 0.25 one day off.
+
+Autofit got the table with `--table geoscf=tables/geoscf_nyc.csv`. Once the baseline was scored,
+the gate sent the three notes in `examples/nyc_pm25/steer.toml` with `autofit steer`: the smoke
+seen upstate often passes over the city or misses it; GEOS-CF overestimates smoke, so use it as a
+signal; the date is not a feature. Session `9f7ede`, scored in RMSE as P1's rule required, D1
+otherwise.
+
+| | Pre-registered | Result |
+|---|---|---|
+| P2a | at least 3 of the 15 experiments use the table | yes: 10 |
+| P2b | the final model beats plain TabPFN on the held-out days the forecasts cover (2025-06-01 to 2025-12-31), lower end of the 90% interval above zero | yes: +28.8% RMSE (+16.4% to +40.4%) |
+| P2c | it also beats the control: plain TabPFN with the city cell's daily mean and maximum forecast | yes: +7.9% (+4.0% to +14.1%) |
+| Gate | the whole held-out year | deployed Autofit's model (exit code 0): +19.7% (+8.6% to +29.1%) |
+
+The agent's descriptions of its experiments cite the notes. It dropped the date (005). It added
+the forecast as relative signals (day-to-day ratios, anomalies against the trailing 28 days, and
+yesterday's measurement scaled by the forecast's change, 006). It turned off TabPFN's outlier
+clipping, because smoke days lie far above most training rows (007). It ended with a power
+transform of the target (015), which became the final model on its own. Each feature uses only the
+forecast for day D and earlier ones. Most of the gain is in the data: the two columns alone
+lowered plain TabPFN's RMSE by 19.3% on those days (+10.9% to +26.5%), and the agent's features
+added 7.9%. In AQI points the final model gained 15.3% (+8.0% to +22.7%). On the 9 held-out days
+that followed a reading of 25 µg/m³ or more at the upstate monitor, its RMSE was 6.13, against
+13.16 for plain TabPFN and 7.01 for the control.
+
+After the audit, not pre-registered: the four days with the largest gain hold 67% of the held-out
+squared-error gain (153% for the first round's D1 model), the final model beats plain TabPFN on
+46% of the days, and its MAE is 12.0% lower. On three of those days, 2025-06-08, 08-01 and 08-08,
+the upstate monitor had read 29.8 to 36.5 µg/m³ the day before. Plain TabPFN forecast 26.3 to 28.4
+µg/m³ for the city, the city's monitor read 5.7 to 11.0, and the final model said 14.1 to 14.8.
+From January to May 2026 the table has no rows, and the two models are level (-0.9%, interval
+-4.1% to +3.1%). The CV gain still came from the top 1% of days (104%); this time the held-out
+year confirmed it, and the gate deployed.
+
+![P2](figures/p2_geoscf.png)
+
+*(a) P2: each experiment refit on the 3,759 days and scored on the held-out year; filled, its code feeds the GEOS-CF
+table to the pipeline. (b) RMSE gains with 90% weekly block-bootstrap intervals on the held-out days the forecasts
+cover, and the gate's comparison on the whole year. (c) The held-out summer: measured PM2.5, plain TabPFN-4, the
+final model, and GEOS-CF's forecast for the city cell (daily mean, right axis).*
 
 ### TabPFN's ceiling
 
@@ -231,6 +292,10 @@ four days (2025-06-08, 06-09, 08-01 and 08-08), and the model's held-out MAE was
 plain TabPFN's. The rule is conservative on purpose: in this
 setting, a CV gain that rests on eight days needs the held-out year to confirm it.
 
+In P1 it kept TabPFN again. In P2 the CV gain rested on the top 1% of days as before (104%), and
+the held-out year confirmed it: +19.7% with the whole 90% interval above zero, so the gate
+deployed Autofit's model (`runs/nyc_pm25_geoscf/audit_holdout/decision.json`).
+
 ## In production
 
 ```bash
@@ -257,6 +322,13 @@ The retrain needs Autofit's agent, so it runs where Claude Code is logged in. Th
 treats exit code 3 as success, because keeping the baseline is one of the gate's two normal
 outcomes.
 
+The nightly job still serves plain TabPFN, not the model the gate deployed in P2. That model needs
+the GEOS-CF forecast for the next day, and the v1 forecasts it was trained on stop with the run of
+2026-01-02 on NASA's OPeNDAP server. NASA publishes v2 forecasts from August 2025
+(portal.nccs.nasa.gov/datashare/gmao/geos-cf/v2/, checked on 2026-12-06), so v1 and v2 overlap
+for five months. Serving it needs v2 mapped onto v1's scale over that overlap, or a session rebuilt
+on v2. Neither is done here.
+
 ## Upstream
 
 Autofit trains every fold of a `fold` column on all the other folds, later ones included, and
@@ -273,8 +345,8 @@ a target relative to a column, with the ceiling repro above.
 - One session per design. Autofit's agent is not deterministic, so the D1-D2-D3 comparison is
   one draw each. The shake-up within each session, over 13-14 experiments, is the sturdier
   evidence.
-- 365 held-out days give wide intervals: none of the three held-out gains is clearly different
-  from zero.
+- 365 held-out days give wide intervals: none of the first round's three held-out gains is
+  clearly different from zero. P2's is.
 - The historical rows use ERA5 weather of the day itself (perfect prognosis). The nightly job uses
   the forecast, which is worse, so live errors will be larger than the held-out ones.
 - The nightly job uses AirNow's preliminary values; the model was trained on the EPA's final ones.
@@ -284,8 +356,15 @@ a target relative to a column, with the ceiling repro above.
 - The second round reuses the held-out year the first round had already scored, and its metric and
   steering notes were chosen by someone who had seen it. The AQI rescoring of the first round's
   models was computed after the fact.
-- The agent's spend (Autofit's own estimate, which it says comes out low): 0.82, 0.72 and 0.86 USD.
-  Each session took about five minutes.
+- P2 is one session, and no arm had the table without the notes, so the notes' own effect is not
+  measured. The control shows that most of the gain comes from the forecast itself.
+- P2a was first coded as a search for the word `geoscf`, which every experiment's template contains.
+  The count used reads the code. The change was committed before the audit (`39f04b9`), and
+  `runs/prereg_v2.json` keeps both counts.
+- Eight days have no forecast because their runs are corrupt on NASA's server, and the held-out days
+  from January 2026 have none.
+- The agent's spend (Autofit's own estimate, which it says comes out low): 0.82, 0.72 and 0.86 USD
+  in the first round, 0.92 for P1 and 1.01 for P2. The sessions took 4.4 to 5.5 minutes.
 
 ## Reproduce
 
@@ -308,6 +387,23 @@ python -m examples.nyc_pm25.study_area             # the map
 D3 needs the fork's `--fold-order time`: set `AUTOFIT_BIN` to its `autofit`. Needs a TabPFN token
 (`TABPFN_TOKEN`) and a Claude Code login.
 
+The second round, P2 (P1 is the same session in `runs/nyc_pm25_aqi` with
+`--metric-file examples/nyc_pm25/aqi_mae_metric.py`, and `--gate-metric aqi_mae` for audit and decide):
+
+```bash
+python -m examples.nyc_pm25.geoscf download        # optional, about 2,000 requests: tables/geoscf_nyc.csv is in git
+python -m examples.nyc_pm25.geoscf table && python -m examples.nyc_pm25.geoscf check
+autofit-gate split data/nyc_pm25.csv --out runs/nyc_pm25_geoscf --time-column date \
+    --lockbox-start 2025-06-01 --design holdout --first-year 2018
+autofit-gate start runs/nyc_pm25_geoscf --design holdout --target pm25 --context-file examples/nyc_pm25/context.md \
+    --metric rmse --table geoscf=tables/geoscf_nyc.csv --steer-file examples/nyc_pm25/steer.toml \
+    --max-iterations 15 --model claude-opus-5-5 --max-cost 6 --wait
+autofit-gate audit runs/nyc_pm25_geoscf --design holdout --target pm25
+autofit-gate decide runs/nyc_pm25_geoscf --design holdout   # exit 0: deploys Autofit's model
+python -m examples.nyc_pm25.p2_control                     # the control: three TabPFN calls
+python -m examples.nyc_pm25.prereg_v2 && python -m examples.nyc_pm25.p2_figure
+```
+
 ## Files
 
 | Path | What |
@@ -317,12 +413,16 @@ D3 needs the fork's `--fold-order time`: set `AUTOFIT_BIN` to its `autofit`. Nee
 | `prereg/PREREGISTRATION.md`, `prereg/PREREGISTRATION_v2.md` | the plan, committed before the sessions; the second round |
 | `autofit_gate/metrics.py`, `examples/nyc_pm25/aqi_mae_metric.py` | the gate's metrics (RMSE, MAE, AQI points); the Autofit metric file |
 | `examples/nyc_pm25/prereg_v2.py`, `examples/nyc_pm25/ceiling.py` | the second round's outcomes; the ceiling repro |
+| `examples/nyc_pm25/geoscf.py`, `tables/geoscf_nyc.csv`, `tables/geoscf_check.json` | the GEOS-CF forecast table of P2 and its checks |
+| `examples/nyc_pm25/steer.toml`, `examples/nyc_pm25/p2_control.py`, `examples/nyc_pm25/p2_figure.py` | P2's steering notes, its control and its figure |
 | `runs/nyc_pm25/` | splits, audits (`audit_*/experiments.csv`, `decision.json`), Autofit's session reports and the agent's scripts (`published/`), `summary.json` |
+| `runs/nyc_pm25_aqi/`, `runs/nyc_pm25_geoscf/` | P1 and P2, laid out the same way; P2 adds the steering replies and its control (`control/`) |
 | `figures/` | the figures above |
 | `deploy/`, `.github/workflows/` | systemd timers and the GitHub Actions workflow |
 
 ## Licence and data
 
 Code: Apache-2.0 (`LICENSE`). EPA AQS and AirNow data: US government, public domain. Weather:
-Open-Meteo (CC BY 4.0), ERA5 (Copernicus Climate Change Service, Hersbach et al. 2020). Map outlines:
-Natural Earth (public domain).
+Open-Meteo (CC BY 4.0), ERA5 (Copernicus Climate Change Service, Hersbach et al. 2020). Smoke
+forecasts: NASA GMAO's GEOS-CF v1, open data (Keller et al. 2021,
+https://doi.org/10.1029/2020MS002413). Map outlines: Natural Earth (public domain).

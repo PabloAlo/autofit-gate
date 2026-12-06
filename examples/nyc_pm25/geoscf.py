@@ -2,6 +2,7 @@
 
     python -m examples.nyc_pm25.geoscf download --start 2020-04-25 --end 2025-12-31   # 2 requests at a time
     python -m examples.nyc_pm25.geoscf table                                          # -> tables/geoscf_nyc.csv
+    python -m examples.nyc_pm25.geoscf check                                          # -> tables/geoscf_check.json
 
 For each day D, the forecast run issued at 12z on D-1 (written by about 23 UTC, so known on the
 evening before D): the hourly mean surface PM2.5 at 35% relative humidity (`pm25_rh35_gcc`, µg/m³)
@@ -158,6 +159,37 @@ def table() -> pd.DataFrame:
     return out
 
 
+def check() -> dict:
+    """Checks of the table against itself and, on the selection days only, against the monitor."""
+    import json
+    t = pd.read_csv(TABLE)
+    days = pd.date_range(FIRST_RUN + timedelta(days=1), "2025-12-31").strftime("%Y-%m-%d")
+    w = t.pivot_table(index=["date", "cell"], columns="hour", values="pm25_rh35_gcc").to_numpy()
+    mid, nb = w[:, 1:-1], np.maximum(w[:, :-2], w[:, 2:])
+    city = t[t["cell"] == "city"].groupby("date")["pm25_rh35_gcc"].mean()
+    city.index = pd.to_datetime(city.index)
+    obs = pd.read_csv(ROOT / "data" / "nyc_pm25.csv", usecols=["date", "pm25"], parse_dates=["date"])
+    obs = obs[(obs["date"] >= "2020-04-25") & (obs["date"] < "2025-06-01")].set_index("date")["pm25"]
+    lags = {}
+    for lag in (-1, 0, 1):                       # the forecast for D + lag against the measurement on D
+        x = city.shift(-lag, freq="D").reindex(obs.index)
+        m = x.notna()
+        lags[f"{lag:+d}"] = {"spearman": float(obs[m].corr(x[m], method="spearman")), "days": int(m.sum())}
+    out = {"rows": int(len(t)), "days": int(t["date"].nunique()), "first": t["date"].min(), "last": t["date"].max(),
+           "days_without_rows": sorted(set(days) - set(t["date"])),
+           "pm25_rh35_gcc_range": [float(t["pm25_rh35_gcc"].min()), float(t["pm25_rh35_gcc"].max())],
+           "largest_hourly_step": float(np.nanmax(np.abs(np.diff(w, axis=1)))),
+           "one_hour_spikes": int(np.sum((mid - nb > 40) & (mid > 3 * nb))),
+           "selection_days_2020_04_25_to_2025_05_31": {
+               "city_forecast_daily_mean": float(city.reindex(obs.index).mean()),
+               "measured_daily_mean": float(obs.mean()),
+               "spearman_by_lag_of_the_forecast": lags}}
+    f = TABLE.with_name("geoscf_check.json")
+    f.write_text(json.dumps(out, indent=2))
+    print(json.dumps(out, indent=2))
+    return out
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -167,11 +199,14 @@ def main() -> None:
     d.add_argument("--pause", type=float, default=1.0)
     d.add_argument("--workers", type=int, default=2)
     sub.add_parser("table")
+    sub.add_parser("check")
     a = p.parse_args()
     if a.cmd == "download":
         print(download(date.fromisoformat(a.start), date.fromisoformat(a.end), a.pause, a.workers))
-    else:
+    elif a.cmd == "table":
         table()
+    else:
+        check()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,16 @@
+                    experiment   cv_gain  concentration  lockbox_gain
+                  001_baseline  0.000000            NaN      0.000000
+      002_portfolio_preprocess  0.028390       1.203394     -0.104192
+003_portfolio_target_safepower -0.000758            NaN      0.051947
+         004_portfolio_autocat -0.006486            NaN      0.033836
+                 005_drop_date  0.038061       1.005952     -0.045527
+           006_geoscf_relative  0.130495       0.983954      0.179279
+           007_no_outlier_clip  0.168454       0.980182      0.168707
+         008_upstate_transport  0.147745       0.927615      0.187139
+            009_no_target_flip  0.172722       0.984889      0.170692
+       010_geoscf_hourly_shape  0.170950       0.973589      0.191995
+       011_no_feature_signflip  0.160728       0.958057      0.203432
+      012_geoscf_compact_north  0.160520       0.986288      0.183778
+             013_scaled_mean28  0.173009       0.985178      0.186783
+  015_target_safepower_on_best  0.208047       1.041577      0.196610
+exit 0

@@ -97,5 +97,212 @@
       }
     }
   },
-  "P2": null
+  "P2": {
+    "session": "9f7ede",
+    "metric": "rmse",
+    "P2a": {
+      "rule": "at least 3 of 15 experiments use the table",
+      "experiments_using_geoscf": [
+        "006_geoscf_relative",
+        "007_no_outlier_clip",
+        "008_upstate_transport",
+        "009_no_target_flip",
+        "010_geoscf_hourly_shape",
+        "011_no_feature_signflip",
+        "012_geoscf_compact_north",
+        "013_scaled_mean28",
+        "014_target_log",
+        "015_target_safepower_on_best"
+      ],
+      "holds": true,
+      "deviation": "the count written before the session matched the word 'geoscf', which every experiment's template carries; the count used reads the code (uses_table)",
+      "experiments_naming_geoscf": [
+        "002_portfolio_preprocess",
+        "003_portfolio_target_safepower",
+        "004_portfolio_autocat",
+        "005_drop_date",
+        "006_geoscf_relative",
+        "007_no_outlier_clip",
+        "008_upstate_transport",
+        "009_no_target_flip",
+        "010_geoscf_hourly_shape",
+        "011_no_feature_signflip",
+        "012_geoscf_compact_north",
+        "013_scaled_mean28",
+        "014_target_log",
+        "015_target_safepower_on_best"
+      ]
+    },
+    "P2b": {
+      "rule": "final beats plain TabPFN without the table on 2025-06-01..2025-12-31, lower 90% bound > 0",
+      "gain": 0.2876669852477418,
+      "interval90": [
+        0.164161189777155,
+        0.4039625085172916
+      ],
+      "days": 214,
+      "holds": true
+    },
+    "P2c": {
+      "rule": "final beats the control (plain TabPFN + the city cell's mean and max)",
+      "gain": 0.07873893038984392,
+      "interval90": [
+        0.040467407262349146,
+        0.14107005373390594
+      ],
+      "days": 214,
+      "holds": true
+    },
+    "decision": "the table goes into P3's steered arm and the headline",
+    "the_two_columns_alone": {
+      "gain": 0.19274542313230314,
+      "interval90": [
+        0.10857183482629841,
+        0.2651587696530188
+      ],
+      "days": 214
+    },
+    "gate_full_year": {
+      "deploy": "autofit",
+      "exit_code": 0,
+      "reason": "the CV gain is concentrated (104%) but the lockbox interval is above zero",
+      "lockbox_gain": 0.196609832438574,
+      "lockbox_gain_interval": [
+        0.08556956237588066,
+        0.29056345837756525
+      ],
+      "cv_gain_concentration": 1.0415767837411374
+    },
+    "aqi_mae_second_column_v1_days": {
+      "gain": 0.15310167579979095,
+      "interval90": [
+        0.08037045308868686,
+        0.22710623569263846
+      ],
+      "days": 214
+    },
+    "days_upstate_lag1_at_least_25": {
+      "days": 9,
+      "rmse_baseline": 13.160627584241851,
+      "rmse_final": 6.128201654540399,
+      "rmse_control": 7.012647575725317
+    },
+    "rho_cv_lockbox": {
+      "rho": 0.6868131868131868,
+      "p": 0.009509496050393584,
+      "experiments": 13
+    },
+    "steering_replies": [
+      {
+        "note": "The smoke seen at the upstate monitors often passes over the city or misses it. The table `geoscf` holds NASA GEOS-CF's forecast of surface PM2.5 for the city's grid cell and four cells to the north, issued the evening before.",
+        "reply": "Sent to the agent; it reads it after its current step."
+      },
+      {
+        "note": "GEOS-CF overestimates smoke: use it as a signal (differences, ratios to yesterday, ranks), not as the answer.",
+        "reply": "Sent to the agent; it reads it after its current step."
+      },
+      {
+        "note": "Every day to forecast comes after the training days: the date itself is not a feature.",
+        "reply": "Sent to the agent; it reads it after its current step."
+      }
+    ],
+    "exploratory_after_the_audit": {
+      "whole_year": {
+        "share_of_squared_error_gain_from_its_4_best_days": 0.6672834341976336,
+        "those_days": [
+          "2025-06-08",
+          "2025-07-26",
+          "2025-08-01",
+          "2025-08-08"
+        ],
+        "share_of_days_improved": 0.4602739726027397,
+        "mae_gain": 0.12017633771927061
+      },
+      "v1_days": {
+        "share_of_squared_error_gain_from_its_4_best_days": 0.6583446420234254,
+        "those_days": [
+          "2025-06-08",
+          "2025-07-26",
+          "2025-08-01",
+          "2025-08-08"
+        ],
+        "share_of_days_improved": 0.5046728971962616,
+        "mae_gain": 0.1991260887603158
+      },
+      "jan_may_2026_no_table_rows": {
+        "gain": -0.008862039726853732,
+        "interval90": [
+          -0.041243547586004244,
+          0.030849210564881102
+        ],
+        "days": 151
+      },
+      "v1_days_with_the_largest_gain": [
+        {
+          "date": "2025-08-08",
+          "measured": 5.7,
+          "upstate_lag1": 36.5,
+          "plain_tabpfn": 28.4,
+          "final": 14.3,
+          "control": 15.8
+        },
+        {
+          "date": "2025-06-08",
+          "measured": 10.5,
+          "upstate_lag1": 36.4,
+          "plain_tabpfn": 26.3,
+          "final": 14.8,
+          "control": 16.7
+        },
+        {
+          "date": "2025-08-01",
+          "measured": 11.0,
+          "upstate_lag1": 29.8,
+          "plain_tabpfn": 26.4,
+          "final": 14.1,
+          "control": 17.7
+        },
+        {
+          "date": "2025-07-26",
+          "measured": 32.9,
+          "upstate_lag1": 8.6,
+          "plain_tabpfn": 7.1,
+          "final": 11.6,
+          "control": 12.0
+        },
+        {
+          "date": "2025-06-09",
+          "measured": 10.9,
+          "upstate_lag1": 33.7,
+          "plain_tabpfn": 24.3,
+          "final": 13.7,
+          "control": 15.6
+        },
+        {
+          "date": "2025-08-07",
+          "measured": 12.7,
+          "upstate_lag1": 34.3,
+          "plain_tabpfn": 22.7,
+          "final": 16.7,
+          "control": 16.3
+        },
+        {
+          "date": "2025-08-04",
+          "measured": 21.5,
+          "upstate_lag1": 35.8,
+          "plain_tabpfn": 35.3,
+          "final": 32.5,
+          "control": 31.1
+        },
+        {
+          "date": "2025-06-11",
+          "measured": 17.1,
+          "upstate_lag1": 7.2,
+          "plain_tabpfn": 9.3,
+          "final": 15.9,
+          "control": 13.8
+        }
+      ]
+    }
+  }
 }
