@@ -39,7 +39,7 @@ pipeline and refit it for the held-out year.
 - Plain TabPFN beat persistence, climatology, XGBoost and Random Forest on that year (RMSE 3.59
   against 4.35 to 7.13).
 - Two contributions to Autofit came out of it: `--fold-order time`, folds that train only on
-  earlier folds (a pull request with tests; the full suite of 1,189 passes), and an issue with a
+  earlier folds (a pull request with tests; the full suite of 1,191 passes), and an issue with a
   two-call repro for a target taken relative to yesterday, which lifted TabPFN's forecast for
   7 June 2023 from 24.3 to 35.3 µg/m³ and lowered that year's RMSE from 11.72 to 10.67.
 
@@ -368,7 +368,7 @@ recommends a single latest-period holdout for rows in time order. The fork in
 [PabloAlo/autofit](https://github.com/PabloAlo/autofit/tree/time-ordered-folds) adds
 `--fold-order time` (`fold_order: "time"` in the MCP tool). Each fold then trains only on the
 earlier folds and the negative rows. The change runs through the CLI, MCP, host checks, the
-status JSON, the report and the skill text, with tests: the full suite of 1,189 passed on
+status JSON, the report and the skill text, with tests: the full suite of 1,191 passed on
 2026-12-06 (`upstream/fork_tests_2026-12-06.txt`). D3 ran on it: pull request [PriorLabs/autofit#18](https://github.com/PriorLabs/autofit/pull/18), after
 issue [#16](https://github.com/PriorLabs/autofit/issues/16) with the repro. A second issue,
 [#17](https://github.com/PriorLabs/autofit/issues/17), asks for a target relative to a column, with

@@ -22,7 +22,9 @@ public data.
   past only.
 - `autofit.py`, `host.py`, `cli.py`, `mcp_server.py`: the option end to end (`--fold-order {any,time}`,
   `fold_order` in `start_session`), validated; `check_data` refuses time order without a `fold`
-  column or without earlier rows for the first fold, with a message that says what to do.
+  column or without earlier rows for the first fold, with a message that says what to do. For a
+  classification it also refuses rows before the earliest fold that miss a class, since that fold's
+  model would predict fewer classes than the others (`_predefined_fold_splits` checks the same).
 - `sessions.py`, `control.py`, `report_facts.py`, `report_html.py`, `fingerprint.py`: the setup line,
   `status --json` (`setup.cv.fold_order`), the report's wording, and the CV key (sessions with
   another fold order are not compared).
@@ -33,10 +35,10 @@ The default (`any`) behaves exactly as before.
 
 ### Tests
 
-New: the splits in time order, the refusal without earlier rows, an `evaluate()` run where no fold
-in time order trains on a later row (and one in any order that does), `check_data`, and the CLI
-option. `uv run ruff check .`, `uv run ruff format --check .` and `uv run pytest -n 4 tests`
-(1,189 passed) are clean.
+New: the splits in time order, the refusal without earlier rows or with a class missing from them,
+an `evaluate()` run where no fold in time order trains on a later row (and one in any order that
+does), `check_data`, and the CLI option. `uv run ruff check .`, `uv run ruff format --check .` and
+`uv run pytest -n 4 tests` (1,191 passed) are clean.
 
 ### Tried live
 
