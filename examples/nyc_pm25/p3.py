@@ -18,6 +18,7 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -85,6 +86,7 @@ def _keep_reports(d: Path) -> None:
     """Autofit writes its HTML reports to the working directory: move them in, without machine paths."""
     sid = (d / "session_holdout.txt").read_text().strip()
     (d / "sessions_html").mkdir(exist_ok=True)
+    (d / "sessions").mkdir(exist_ok=True)
     for f in ROOT.glob(f"autofit-*-{sid}.html"):
         text = f.read_text().replace(str(ROOT), "<repo>").replace(str(Path.home()), "~")
         (d / "sessions_html" / f.name).write_text(text)
@@ -106,7 +108,7 @@ def run(approved: bool) -> None:
         _keep_reports(d)
         _gate("audit", str(d), "--design", "holdout", "--target", "pm25", "--gate-metric", "rmse")
         _gate("decide", str(d), "--design", "holdout", "--gate-metric", "rmse", check=False)   # exit 0 or 3
-        subprocess.run(["python", "-m", "autofit_gate.export", str(d)], cwd=ROOT, check=True)
+        subprocess.run([sys.executable, "-m", "autofit_gate.export", str(d)], cwd=ROOT, check=True)
 
 
 def _dm(d: np.ndarray, lag: int = 7) -> dict:

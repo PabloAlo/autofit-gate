@@ -11,3 +11,6 @@ data/raw/geoscf/
 data/raw/geoscf_download.log
 runs/p3/*/data.csv
 runs/p3/*/geoscf.csv
+runs/p3/*/sessions/
+runs/p3/*/audit_*/lockbox_preds/
+runs/p3/*/session_reports/
