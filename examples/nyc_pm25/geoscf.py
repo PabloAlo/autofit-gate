@@ -10,7 +10,8 @@ for the 24 hours of D in local standard time (05:30z on D to 04:30z on D+1), on 
 to the north-west (41.75°N 74.75°W, 42.75°N 75.75°W). The v1 forecast runs before 2020-04-24 are
 30 hours long and stop at 17:30z on D, so the table starts on 2020-04-25 and ends on 2025-12-31.
 Source: NASA GMAO, OPeNDAP at opendap.nccs.nasa.gov (Keller et al. 2021, doi:10.1029/2020MS002413).
-The raw responses are cached in data/raw/geoscf/ (not in git); the table is long: date, cell, hour, pm25.
+The raw responses are cached in data/raw/geoscf/ (not in git); the table is long: date, cell, hour
+(0-23, local standard time) and pm25_rh35_gcc (named after the GEOS-CF variable, apart from the target).
 A response whose time axis is not the run's hours (a server fault seen for a few runs) is kept as
 `<run>.bad` and left out, so that day has no row.
 """
@@ -136,16 +137,21 @@ def download(start: date, end: date, pause: float = 1.0, workers: int = 2, log=p
     return {**counts, "failed_runs": failed}
 
 
+FIRST_RUN = date(2020, 4, 24)        # the first 120-hour run; the table starts the day after
+
+
 def table() -> pd.DataFrame:
     rows = []
     for f in sorted(CACHE.glob("*_12z.txt")):
-        run = pd.Timestamp(f.name[:8])
-        d = (run + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+        run = date(int(f.name[:4]), int(f.name[4:6]), int(f.name[6:8]))
+        if run < FIRST_RUN:                       # a stray long run of 2019 left from a first probe
+            continue
+        d = (run + timedelta(days=1)).isoformat()
         v = parse(f.read_text())
         for cell, (la, lo) in CELLS.items():
             for h in range(24):
                 rows.append((d, cell, h, round(float(v[h, la, lo]), 3)))
-    out = pd.DataFrame(rows, columns=["date", "cell", "hour", "pm25"])
+    out = pd.DataFrame(rows, columns=["date", "cell", "hour", "pm25_rh35_gcc"])
     TABLE.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(TABLE, index=False)
     print(TABLE, len(out), "rows,", out["date"].nunique(), "days,", out["date"].min(), "to", out["date"].max())

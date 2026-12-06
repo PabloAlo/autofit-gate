@@ -8,3 +8,4 @@ data/live/
 *.egg-info/
 runs/*/session_reports/
 data/raw/geoscf/
+data/raw/geoscf_download.log

@@ -39,7 +39,7 @@ def client():
 
 def city_columns() -> pd.DataFrame:
     t = pd.read_csv(TABLE)
-    c = t[t["cell"] == "city"].groupby("date")["pm25"].agg(["mean", "max"])
+    c = t[t["cell"] == "city"].groupby("date")["pm25_rh35_gcc"].agg(["mean", "max"])
     return c.rename(columns={"mean": "geoscf_city_mean", "max": "geoscf_city_max"}).reset_index()
 
 
