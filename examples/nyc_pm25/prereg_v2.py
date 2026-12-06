@@ -8,6 +8,7 @@ P2: the session with the GEOS-CF table and the steering notes (runs/nyc_pm25_geo
 """
 from __future__ import annotations
 
+import ast
 import json
 from pathlib import Path
 
@@ -88,6 +89,27 @@ def exploratory() -> dict:
 V1_DAYS = ("2025-06-01", "2025-12-31")          # the held-out days GEOS-CF v1 forecasts cover
 
 
+def uses_table(code: str, name: str = "geoscf") -> bool:
+    """Whether an experiment's code feeds the lookup table to its pipeline.
+
+    Every experiment of a session with tables starts from Autofit's template, which loads the table
+    (`extra_tables = {name: ...}`) and names it in its docstring, so the word alone says nothing.
+    Use means a call that hands the tables to a step (`extra_tables=...`), or the table's variable
+    read anywhere but in that template line. Strings, the docstring included, are not code here.
+    """
+    tree = ast.parse(code)
+    template = {id(n) for st in tree.body if isinstance(st, ast.Assign)
+                and any(isinstance(t, ast.Name) and t.id == "extra_tables" for t in st.targets)
+                for n in ast.walk(st)}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and any(k.arg == "extra_tables" for k in node.keywords):
+            return True
+        if isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx, ast.Load) \
+                and id(node) not in template:
+            return True
+    return False
+
+
 def _gain(y: np.ndarray, base: np.ndarray, model: np.ndarray, metric=M.RMSE) -> dict:
     lb, lm = metric.losses(y, base), metric.losses(y, model)
     lo, hi = bootstrap_from_losses(lb, lm, metric)
@@ -108,7 +130,8 @@ def p2() -> dict | None:
     v1 = lock["date"].between(*V1_DAYS).to_numpy()
     smoke = (lock["upstate_lag1"] >= 25).to_numpy()
     pub = next((out / "published").glob("holdout_*/experiments"))
-    uses = sorted(f.stem for f in pub.glob("*.py") if "geoscf" in f.read_text())
+    named = sorted(f.stem for f in pub.glob("*.py") if "geoscf" in f.read_text())
+    uses = sorted(f.stem for f in pub.glob("*.py") if uses_table(f.read_text()))
     table = pd.read_csv(audit / "experiments.csv")
     decision = json.loads((audit / "decision.json").read_text())
     p2b = _gain(y[v1], base[v1], final[v1])
@@ -123,7 +146,10 @@ def p2() -> dict | None:
     return {
         "session": sid, "metric": "rmse",
         "P2a": {"rule": "at least 3 of 15 experiments use the table", "experiments_using_geoscf": uses,
-                "holds": bool(h2a)},
+                "holds": bool(h2a),
+                "deviation": "the count written before the session matched the word 'geoscf', which every "
+                             "experiment's template carries; the count used reads the code (uses_table)",
+                "experiments_naming_geoscf": named},
         "P2b": {"rule": "final beats plain TabPFN without the table on 2025-06-01..2025-12-31, lower 90% bound > 0",
                 **p2b, "holds": bool(h2b)},
         "P2c": {"rule": "final beats the control (plain TabPFN + the city cell's mean and max)", **p2c,
