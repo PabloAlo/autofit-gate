@@ -1,0 +1,1 @@
+{"best": "013_temp09", "weights": {"013_temp09": 4.0, "006_upstate_wind_feats": 1.0, "009_wind_vectors": 1.0, "001_baseline": 1.0}, "score": 2.2233860119639206, "postprocess": null, "controls": {"pin": [], "exclude": [], "single": false}}

@@ -1,0 +1,6 @@
+{
+  "design": "holdout",
+  "session": "181747",
+  "model": "autofit",
+  "reason": "the CV gain is concentrated (99%) but the lockbox interval is above zero"
+}

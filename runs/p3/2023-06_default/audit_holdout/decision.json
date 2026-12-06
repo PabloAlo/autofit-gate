@@ -1,0 +1,19 @@
+{
+  "deploy": "autofit",
+  "exit_code": 0,
+  "reason": "the lockbox gain is positive and the CV gain is spread over many days",
+  "metric": "rmse",
+  "lockbox_gain": 0.02368447311803812,
+  "lockbox_gain_interval": [
+    -0.11036930001909583,
+    0.08126182232430364
+  ],
+  "cv_gain_concentration": 0.29742373191121424,
+  "rule": {
+    "concentration_limit": 0.5,
+    "top_share": 0.01,
+    "bootstrap": 2000,
+    "block_days": 7,
+    "level": 0.9
+  }
+}

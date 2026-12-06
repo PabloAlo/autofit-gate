@@ -1,0 +1,14 @@
+[
+  {
+    "note": "The smoke seen at the upstate monitors often passes over the city or misses it. The table `geoscf` holds NASA GEOS-CF's forecast of surface PM2.5 for the city's grid cell and four cells to the north, issued the evening before.",
+    "reply": "Sent to the agent; it reads it after its current step."
+  },
+  {
+    "note": "GEOS-CF overestimates smoke: use it as a signal (differences, ratios to yesterday, ranks), not as the answer.",
+    "reply": "Sent to the agent; it reads it after its current step."
+  },
+  {
+    "note": "Every day to forecast comes after the training days: the date itself is not a feature.",
+    "reply": "Sent to the agent; it reads it after its current step."
+  }
+]

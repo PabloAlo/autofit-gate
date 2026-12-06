@@ -1,0 +1,236 @@
+6 arms to run, about 2,400,000 TabPFN credits and 1 USD of agent each
+autofit-gate start <repo>/runs/p3/2021-06_default --design holdout --target pm25 --context-file <repo>/runs/p3/2021-06/context.md --metric rmse --max-iterations 15 --model claude-opus-5-5 --max-cost 6 --wait --max-hours 3
+autofit-gate start <repo>/runs/p3/2021-06_framed --design holdout --target pm25 --context-file <repo>/runs/p3/2021-06/context.md --metric rmse --max-iterations 15 --model claude-opus-5-5 --max-cost 6 --wait --max-hours 3 --table geoscf=<repo>/runs/p3/2021-06/geoscf.csv --steer-file <repo>/examples/nyc_pm25/steer.toml
+autofit-gate start <repo>/runs/p3/2023-06_default --design holdout --target pm25 --context-file <repo>/runs/p3/2023-06/context.md --metric rmse --max-iterations 15 --model claude-opus-5-5 --max-cost 6 --wait --max-hours 3
+autofit-gate start <repo>/runs/p3/2023-06_framed --design holdout --target pm25 --context-file <repo>/runs/p3/2023-06/context.md --metric rmse --max-iterations 15 --model claude-opus-5-5 --max-cost 6 --wait --max-hours 3 --table geoscf=<repo>/runs/p3/2023-06/geoscf.csv --steer-file <repo>/examples/nyc_pm25/steer.toml
+autofit-gate start <repo>/runs/p3/2024-06_default --design holdout --target pm25 --context-file <repo>/runs/p3/2024-06/context.md --metric rmse --max-iterations 15 --model claude-opus-5-5 --max-cost 6 --wait --max-hours 3
+autofit-gate start <repo>/runs/p3/2024-06_framed --design holdout --target pm25 --context-file <repo>/runs/p3/2024-06/context.md --metric rmse --max-iterations 15 --model claude-opus-5-5 --max-cost 6 --wait --max-hours 3 --table geoscf=<repo>/runs/p3/2024-06/geoscf.csv --steer-file <repo>/examples/nyc_pm25/steer.toml
+467791
+{"session_id": "467791", "phase": "done", "stop_reason": "budget", "last_error": null}
+                    experiment   cv_gain  concentration  lockbox_gain
+                  001_baseline  0.000000            NaN      0.000000
+      002_portfolio_preprocess -0.012306            NaN      0.007431
+003_portfolio_target_safepower -0.023722            NaN      0.016221
+         004_portfolio_autocat -0.011589            NaN      0.004925
+              005_date_numeric -0.002415            NaN      0.014846
+                 006_drop_date  0.012234       1.481117      0.018453
+           007_smoke_transport  0.010511       1.781821      0.030656
+            008_no_target_flip  0.014861       1.424895      0.023273
+            009_weather_change -0.011644            NaN      0.008271
+   010_no_sign_flip_numericals  0.009455       2.158219      0.022156
+            011_drop_redundant -0.039833            NaN      0.011925
+                  012_temp_0p9  0.020599       1.013364      0.008932
+                  013_temp_0p8  0.022330       1.067368     -0.001518
+         014_avg_after_softmax  0.020450       1.182405      0.003433
+              015_smoke_single  0.014841       1.586510      0.001504
+{
+  "deploy": "tabpfn",
+  "exit_code": 3,
+  "reason": "Autofit's model is not better than plain TabPFN on the lockbox",
+  "metric": "rmse",
+  "lockbox_gain": -0.0015182023045541282,
+  "lockbox_gain_interval": [
+    -0.01419227131718929,
+    0.0057406596315749455
+  ],
+  "cv_gain_concentration": 1.0673680628602502,
+  "rule": {
+    "concentration_limit": 0.5,
+    "top_share": 0.01,
+    "bootstrap": 2000,
+    "block_days": 7,
+    "level": 0.9
+  }
+}
+<repo>/runs/p3/2021-06_default/published/holdout_467791
+181747
+[181747] paused (question: 'None'); resuming without steering
+{"session_id": "181747", "phase": "done", "stop_reason": "budget", "last_error": null}
+                    experiment   cv_gain  concentration  lockbox_gain
+                  001_baseline  0.000000            NaN      0.000000
+      002_portfolio_preprocess -0.012306            NaN      0.007431
+003_portfolio_target_safepower -0.023722            NaN      0.016221
+         004_portfolio_autocat -0.011589            NaN      0.004925
+                 005_drop_date  0.013530       1.440276      0.016445
+        006_upstate_wind_feats  0.015932       1.118923      0.033395
+         007_lag_weather_feats  0.002194       8.986831      0.023523
+        008_no_target_signflip  0.009186       2.067573      0.040873
+              009_wind_vectors  0.015144       1.284252      0.026166
+       010_no_feature_signflip -0.005522            NaN      0.038402
+           011_no_outlier_clip  0.011630       1.550493      0.036986
+       012_northwest_transport  0.015540       1.197258      0.037055
+                    013_temp09  0.016091       1.237062      0.020908
+                    014_poly30  0.006403       3.109116      0.016474
+          015_seasonal_anomaly  0.011011       1.515374      0.022856
+{
+  "deploy": "autofit",
+  "exit_code": 0,
+  "reason": "the CV gain is concentrated (99%) but the lockbox interval is above zero",
+  "metric": "rmse",
+  "lockbox_gain": 0.02117679616548873,
+  "lockbox_gain_interval": [
+    0.011661832562338681,
+    0.028296593344013347
+  ],
+  "cv_gain_concentration": 0.9913300848911142,
+  "rule": {
+    "concentration_limit": 0.5,
+    "top_share": 0.01,
+    "bootstrap": 2000,
+    "block_days": 7,
+    "level": 0.9
+  }
+}
+<repo>/runs/p3/2021-06_framed/published/holdout_181747
+c2970f
+{"session_id": "c2970f", "phase": "done", "stop_reason": "budget", "last_error": null}
+                    experiment   cv_gain  concentration  lockbox_gain
+                  001_baseline  0.000000            NaN      0.000000
+      002_portfolio_preprocess -0.008819            NaN      0.036577
+003_portfolio_target_safepower  0.005645       0.915322      0.000495
+         004_portfolio_autocat -0.008032            NaN      0.004894
+        005_date_to_time_index  0.033483       0.250286      0.024411
+     006_smoke_transport_feats  0.060900       0.298880      0.043559
+          007_stagnation_feats  0.055443       0.272602      0.027575
+           008_no_outlier_clip  0.031323       0.389595      0.065776
+        009_no_target_signflip  0.062209       0.297424      0.023684
+            010_smoke_feats_v2  0.033036       0.304944      0.021568
+        011_drop_date_no_trend  0.009028       1.297551      0.037253
+       012_no_feature_signflip  0.051079       0.304882      0.039279
+          013_softmax_temp_0p9  0.055407       0.293880      0.020989
+       014_drop_redundant_cols  0.027916       0.509181      0.054620
+     015_local_regional_offset  0.050342       0.256728      0.038350
+{
+  "deploy": "autofit",
+  "exit_code": 0,
+  "reason": "the lockbox gain is positive and the CV gain is spread over many days",
+  "metric": "rmse",
+  "lockbox_gain": 0.02368447311803812,
+  "lockbox_gain_interval": [
+    -0.11036930001909583,
+    0.08126182232430364
+  ],
+  "cv_gain_concentration": 0.29742373191121424,
+  "rule": {
+    "concentration_limit": 0.5,
+    "top_share": 0.01,
+    "bootstrap": 2000,
+    "block_days": 7,
+    "level": 0.9
+  }
+}
+<repo>/runs/p3/2023-06_default/published/holdout_c2970f
+3e2cec
+{"session_id": "3e2cec", "phase": "done", "stop_reason": "budget", "last_error": null}
+                    experiment   cv_gain  concentration  lockbox_gain
+                  001_baseline  0.000000            NaN      0.000000
+      002_portfolio_preprocess -0.008819            NaN      0.036577
+003_portfolio_target_safepower  0.005645       0.915322      0.000495
+         004_portfolio_autocat -0.008032            NaN      0.004894
+                 005_drop_date  0.008132       1.073784      0.022017
+           006_geoscf_relative  0.157016       0.319980      0.111690
+              007_upstate_wind  0.160111       0.316159      0.079251
+        008_no_target_signflip  0.153188       0.326406      0.091819
+               009_geoscf_more  0.148831       0.345839      0.113714
+           010_no_outlier_clip  0.157183       0.329658      0.111995
+          011_upstate_x_geoscf  0.156250       0.303380      0.097145
+               012_geoscf_slim  0.160329       0.332860      0.090294
+       013_no_feature_signflip  0.170048       0.325060      0.100506
+            014_north_lag_anom  0.165391       0.329677      0.091978
+      015_target_quantile_norm  0.161042       0.330861      0.089730
+{
+  "deploy": "autofit",
+  "exit_code": 0,
+  "reason": "the lockbox gain is positive and the CV gain is spread over many days",
+  "metric": "rmse",
+  "lockbox_gain": 0.10050584563991793,
+  "lockbox_gain_interval": [
+    -0.027608066512507648,
+    0.19120764334403467
+  ],
+  "cv_gain_concentration": 0.32506028354201805,
+  "rule": {
+    "concentration_limit": 0.5,
+    "top_share": 0.01,
+    "bootstrap": 2000,
+    "block_days": 7,
+    "level": 0.9
+  }
+}
+<repo>/runs/p3/2023-06_framed/published/holdout_3e2cec
+bf7824
+{"session_id": "bf7824", "phase": "done", "stop_reason": "budget", "last_error": null}
+                    experiment   cv_gain  concentration  lockbox_gain
+                  001_baseline  0.000000            NaN      0.000000
+      002_portfolio_preprocess  0.017708       1.308187     -0.000065
+003_portfolio_target_safepower -0.006329            NaN      0.004511
+         004_portfolio_autocat  0.003766       1.664575     -0.016878
+           005_portfolio_combo  0.041510       1.161935     -0.006362
+           006_no_outlier_clip  0.071600       1.078604     -0.001810
+            007_smoke_features  0.068701       1.125760     -0.003128
+            009_no_target_flip  0.101296       1.100655     -0.003180
+           010_no_feature_flip  0.070274       1.036017     -0.005880
+   011_noflip_target_safepower  0.114639       1.167588     -0.007732
+         013_smoke_features_v2  0.097550       1.480855      0.004687
+                  014_temp_1p2  0.141263       1.215697     -0.007218
+                 015_avg_probs  0.154915       1.227781     -0.012736
+{
+  "deploy": "tabpfn",
+  "exit_code": 3,
+  "reason": "Autofit's model is not better than plain TabPFN on the lockbox",
+  "metric": "rmse",
+  "lockbox_gain": -0.012736356431060747,
+  "lockbox_gain_interval": [
+    -0.02372735552550941,
+    -0.002814002432486175
+  ],
+  "cv_gain_concentration": 1.2277808908919625,
+  "rule": {
+    "concentration_limit": 0.5,
+    "top_share": 0.01,
+    "bootstrap": 2000,
+    "block_days": 7,
+    "level": 0.9
+  }
+}
+<repo>/runs/p3/2024-06_default/published/holdout_bf7824
+5970d6
+{"session_id": "5970d6", "phase": "done", "stop_reason": "budget", "last_error": null}
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+                    experiment   cv_gain  concentration  lockbox_gain
+                  001_baseline  0.000000            NaN      0.000000
+      002_portfolio_preprocess  0.017708       1.308187     -0.000065
+003_portfolio_target_safepower -0.006329            NaN      0.004511
+         004_portfolio_autocat  0.003766       1.664575     -0.016878
+           005_portfolio_combo  0.041510       1.161935     -0.006362
+                 006_drop_date  0.032509       1.082598      0.033220
+           007_geoscf_relative  0.145424       0.941888      0.061163
+           008_no_outlier_clip  0.165851       0.949760      0.066239
+        009_no_target_signflip  0.181678       0.958420      0.062719
+           010_smoke_transport  0.164291       0.942469      0.071064
+       011_no_feature_signflip  0.172377       0.934253      0.062930
+              012_geoscf_ranks  0.184213       0.958861      0.070397
+          013_softmax_temp_1p2  0.146055       0.896251      0.056503
+       014_geoscf_north_change  0.192461       0.969742      0.067602
+       015_geoscf_no_raw_level  0.204443       0.962115      0.067294
+{
+  "deploy": "autofit",
+  "exit_code": 0,
+  "reason": "the CV gain is concentrated (96%) but the lockbox interval is above zero",
+  "metric": "rmse",
+  "lockbox_gain": 0.0672935375073167,
+  "lockbox_gain_interval": [
+    0.02075517138727012,
+    0.12434837774918286
+  ],
+  "cv_gain_concentration": 0.9621149476305461,
+  "rule": {
+    "concentration_limit": 0.5,
+    "top_share": 0.01,
+    "bootstrap": 2000,
+    "block_days": 7,
+    "level": 0.9
+  }
+}
+<repo>/runs/p3/2024-06_framed/published/holdout_5970d6

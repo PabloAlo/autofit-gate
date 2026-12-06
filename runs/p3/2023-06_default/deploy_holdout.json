@@ -1,0 +1,6 @@
+{
+  "design": "holdout",
+  "session": "c2970f",
+  "model": "autofit",
+  "reason": "the lockbox gain is positive and the CV gain is spread over many days"
+}

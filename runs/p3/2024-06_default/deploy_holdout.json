@@ -1,0 +1,6 @@
+{
+  "design": "holdout",
+  "session": "bf7824",
+  "model": "tabpfn",
+  "reason": "Autofit's model is not better than plain TabPFN on the lockbox"
+}

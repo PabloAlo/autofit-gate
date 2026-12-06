@@ -1,0 +1,19 @@
+{
+  "deploy": "autofit",
+  "exit_code": 0,
+  "reason": "the CV gain is concentrated (96%) but the lockbox interval is above zero",
+  "metric": "rmse",
+  "lockbox_gain": 0.0672935375073167,
+  "lockbox_gain_interval": [
+    0.02075517138727012,
+    0.12434837774918286
+  ],
+  "cv_gain_concentration": 0.9621149476305461,
+  "rule": {
+    "concentration_limit": 0.5,
+    "top_share": 0.01,
+    "bootstrap": 2000,
+    "block_days": 7,
+    "level": 0.9
+  }
+}
