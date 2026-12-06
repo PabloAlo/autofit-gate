@@ -47,7 +47,7 @@ def main() -> None:
         ax.plot(s["lon"], s["lat"], ls="none", **st)
     t = sites[sites["group"] == "target"].iloc[0]
     ax.annotate("New York City", (t["lon"] - 0.12, t["lat"] - 0.05), xytext=(t["lon"] - 1.9, t["lat"] - 0.38),
-                fontsize=8, arrowprops=dict(arrowstyle="-", color=retro.BLACK, lw=0.6))
+                fontsize=8, path_effects=retro.HALO, arrowprops=dict(arrowstyle="-", color=retro.BLACK, lw=0.6))
     lat0 = 42.5
     ax.set_xlim(-80.2, -71.6)
     ax.set_ylim(40.2, 45.2)
@@ -55,13 +55,13 @@ def main() -> None:
     km_per_deg = 111.32 * np.cos(np.deg2rad(lat0))
     x0, y0 = -79.6, 40.55
     ax.plot([x0, x0 + 100 / km_per_deg], [y0, y0], color=retro.BLACK, lw=2)
-    ax.text(x0 + 50 / km_per_deg, y0 + 0.12, "100 km", ha="center", fontsize=7)
-    ax.annotate("N", xy=(-72.1, 44.9), xytext=(-72.1, 44.3), ha="center", fontsize=8,
+    ax.text(x0 + 50 / km_per_deg, y0 + 0.12, "100 km", ha="center", fontsize=7, path_effects=retro.HALO)
+    ax.annotate("N", xy=(-72.1, 44.9), xytext=(-72.1, 44.3), ha="center", fontsize=8, path_effects=retro.HALO,
                 arrowprops=dict(arrowstyle="-|>", color=retro.BLACK, lw=0.8))
     ax.set_xlabel("Longitude (°)")
     ax.set_ylabel("Latitude (°)")
     ax.set_title("New York State PM$_{2.5}$ monitors (EPA AQS, 2025)")
-    ax.text(-75.6, 42.6, "NEW YORK", fontsize=8, ha="center", style="italic")
+    ax.text(-75.6, 42.6, "NEW YORK", fontsize=8, ha="center", style="italic", path_effects=retro.HALO)
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), fontsize=7, handlelength=1.5, ncol=1)
     out = ROOT / "figures" / "study_area.png"
     fig.savefig(out)

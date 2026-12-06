@@ -4,11 +4,12 @@ from __future__ import annotations
 from pathlib import Path
 
 import matplotlib as mpl
-from matplotlib import font_manager
+from matplotlib import font_manager, patheffects
 
 LATIN_MODERN = Path("/usr/share/texmf/fonts/opentype/public/lm")
 
 RED, BLUE, GREEN, MAGENTA, CYAN, BLACK = "red", "blue", "green", "magenta", "c", "black"
+HALO = [patheffects.withStroke(linewidth=2.4, foreground="white")]
 
 # One look per validation design, the same in every figure.
 DESIGN = {

@@ -92,9 +92,10 @@ def figure(out: Path, path: Path) -> None:
     face = {"plain TabPFN": retro.BLACK, "Autofit, design holdout": retro.BLUE,
             "Autofit, design years": retro.MAGENTA, "Autofit, design forward": retro.RED}
     fig = plt.figure(figsize=(190 / 25.4, 3.3))
-    gs = fig.add_gridspec(1, 3, width_ratios=[1.0, 1.0, 1.55], wspace=0.08)
-    ax0, ax1 = fig.add_subplot(gs[0]), fig.add_subplot(gs[1])
-    ax2 = fig.add_subplot(gs[2])
+    outer = fig.add_gridspec(1, 2, width_ratios=[2.0, 1.55], wspace=0.3)
+    inner = outer[0].subgridspec(1, 2, wspace=0.08)
+    ax0, ax1 = fig.add_subplot(inner[0]), fig.add_subplot(inner[1])
+    ax2 = fig.add_subplot(outer[1])
     order = t.iloc[::-1].reset_index(drop=True)
     for ax, col, ttl in [(ax0, "rmse", "(a) RMSE"), (ax1, "mae", "MAE")]:
         for i, r in order.iterrows():
@@ -115,12 +116,12 @@ def figure(out: Path, path: Path) -> None:
     ax2.plot(d["date"], d["plain TabPFN"], color=retro.RED, marker="o", ms=3.5, lw=1.0, label="plain TabPFN")
     ax2.plot(d["date"], d[TARGET], color=retro.BLACK, marker="s", ms=3.5, lw=1.6, label="measured, Queens College")
     ax2.set_ylabel("PM$_{2.5}$ (\u00b5g/m$^3$)")
-    ax2.set_title("(b) Smoke that stayed upstate, 27 Jul to 16 Aug 2025")
+    ax2.set_title("(b) Smoke that stayed upstate\n27 Jul to 16 Aug 2025")
     import matplotlib.dates as mdates
     ax2.xaxis.set_major_locator(mdates.DayLocator(bymonthday=[28, 1, 5, 9, 13]))
     ax2.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
-    ax2.set_ylim(0, 100)
-    ax2.legend(loc="upper left", fontsize=6.5, ncol=2, columnspacing=1.0)
+    ax2.set_ylim(0, 130)
+    ax2.legend(loc="upper right", fontsize=6.5)
     fig.savefig(path)
     plt.close(fig)
 

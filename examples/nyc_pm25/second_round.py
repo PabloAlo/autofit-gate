@@ -50,7 +50,8 @@ def main() -> None:
     c = pd.read_csv(ROOT / "runs" / "ceiling" / "forecasts_2023.csv", parse_dates=["date"])
     w = c[(c["date"] >= "2023-05-30") & (c["date"] <= "2023-06-20")]
     bx.axhline(58.71, color=retro.BLACK, ls=":", lw=0.8)
-    bx.text(pd.Timestamp("2023-06-10"), 61.5, "highest day in the training years (58.7)", fontsize=6.5)
+    bx.annotate("highest day in the training years (58.7)", (1, 58.71), xycoords=("axes fraction", "data"),
+                xytext=(-3, 2), textcoords="offset points", ha="right", va="bottom", fontsize=6.5)
     bx.plot(w["date"], w["pm25"], color=retro.BLACK, marker="s", ms=3.5, lw=1.6, label="measured")
     bx.plot(w["date"], w["level"], color=retro.RED, marker="o", ms=3.5, lw=1.0, label="TabPFN-4, target as is")
     bx.plot(w["date"], w["relative"], color=retro.BLUE, marker="D", ms=3.2, lw=1.0, ls="--",
