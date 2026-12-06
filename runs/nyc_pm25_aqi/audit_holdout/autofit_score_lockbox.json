@@ -1,0 +1,9 @@
+{
+  "session_id": "39c727",
+  "metric": "aqi_mae",
+  "rows": 365,
+  "autofit": 6.977511513962812,
+  "tabpfn": 6.638855854404795,
+  "dropped_columns": [],
+  "coerced_to_missing": {}
+}

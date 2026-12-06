@@ -1,0 +1,37 @@
+                    experiment  cv_gain  concentration  lockbox_gain
+                  001_baseline 0.000000            NaN      0.000000
+      002_portfolio_preprocess 0.004320       2.334506     -0.016808
+003_portfolio_target_safepower 0.000314      16.011370      0.006706
+         004_portfolio_autocat 0.000998       4.045625      0.000080
+           005_portfolio_combo 0.000041     102.056954     -0.004982
+        006_date_to_time_index 0.060334       0.377917     -0.071135
+           007_no_outlier_clip 0.074795       0.427265     -0.062094
+     008_smoke_transport_feats 0.070069       0.384348     -0.048590
+           009_fireworks_flags 0.076380       0.384642     -0.067697
+        010_no_target_signflip 0.077438       0.388817     -0.074428
+       011_no_feature_signflip 0.089082       0.357399     -0.085517
+          012_target_safepower 0.089562       0.347073     -0.050967
+    013_stagnation_front_feats 0.087598       0.407623     -0.047852
+       014_monitor_regime_flag 0.054662       0.521075     -0.090823
+    015_old_regime_reliability 0.021237       0.909167     -0.090173
+audit exit 0
+{
+  "deploy": "tabpfn",
+  "exit_code": 3,
+  "reason": "Autofit's model is not better than plain TabPFN on the lockbox (aqi_mae)",
+  "metric": "aqi_mae",
+  "lockbox_gain": -0.05101114815338592,
+  "lockbox_gain_interval": [
+    -0.0870005914477713,
+    -0.01631674814703446
+  ],
+  "cv_gain_concentration": 0.3216079432714828,
+  "rule": {
+    "concentration_limit": 0.5,
+    "top_share": 0.01,
+    "bootstrap": 2000,
+    "block_days": 7,
+    "level": 0.9
+  }
+}
+decide exit 3

@@ -1,0 +1,1 @@
+{"best": "012_target_safepower", "weights": {"012_target_safepower": 2.0, "013_stagnation_front_feats": 1.0, "002_portfolio_preprocess": 1.0, "011_no_feature_signflip": 3.0}, "score": 7.579611941974134, "postprocess": null, "controls": {"pin": [], "exclude": [], "single": false}}

@@ -1,0 +1,6 @@
+{
+  "design": "holdout",
+  "session": "39c727",
+  "model": "tabpfn",
+  "reason": "Autofit's model is not better than plain TabPFN on the lockbox (aqi_mae)"
+}

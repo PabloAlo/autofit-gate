@@ -1,0 +1,60 @@
+{
+  "P1": {
+    "session": "39c727",
+    "metric": "aqi_mae",
+    "P1a": {
+      "rule": "Spearman rho(CV gain, lockbox gain) >= +0.3",
+      "rho": -0.45494505494505494,
+      "p": 0.10215352669182919,
+      "experiments": 14,
+      "holds": false,
+      "rmse_session_46f911": {
+        "rho": 0.24725274725274726,
+        "p": 0.415405119725538,
+        "experiments": 13
+      }
+    },
+    "P1b": {
+      "rule": "final model's lockbox AQI-MAE gain >= -0.02",
+      "gain": -0.05101114815338592,
+      "interval90": [
+        -0.0870005914477713,
+        -0.01631674814703446
+      ],
+      "holds": false
+    },
+    "gate": {
+      "deploy": "tabpfn",
+      "exit_code": 3,
+      "reason": "Autofit's model is not better than plain TabPFN on the lockbox (aqi_mae)",
+      "cv_gain_concentration": 0.3216079432714828
+    },
+    "decision": "null result: RMSE stays, with AQI-MAE as a second column",
+    "second_column_rmse": {
+      "gain": -0.09642104518775785,
+      "interval90": [
+        -0.227749793416129,
+        -0.0025481790088500217
+      ]
+    },
+    "diagnostic_after_the_session": {
+      "note": "006 is 002 plus one column, t_years = years since 2015-01-01 (and the date string dropped)",
+      "experiments": {
+        "002_portfolio_preprocess": {
+          "cv_gain": 0.0043199210845077,
+          "lockbox_gain": -0.0168082456657983
+        },
+        "006_date_to_time_index": {
+          "cv_gain": 0.0603340965665827,
+          "lockbox_gain": -0.0711350709258753
+        }
+      },
+      "final_ensemble_members_with_t_years": {
+        "012_target_safepower": true,
+        "013_stagnation_front_feats": true,
+        "002_portfolio_preprocess": false,
+        "011_no_feature_signflip": true
+      }
+    }
+  }
+}
