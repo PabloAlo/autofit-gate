@@ -4,6 +4,7 @@
 
 P1: the session scored in AQI points (runs/nyc_pm25_aqi), against its rule. Also, labelled as a
 diagnostic found after the session: the one change that separates experiment 002 from 006.
+P2: the session with the GEOS-CF table and the steering notes (runs/nyc_pm25_geoscf), its control.
 """
 from __future__ import annotations
 
@@ -66,8 +67,83 @@ def p1() -> dict:
     }
 
 
+def exploratory() -> dict:
+    """Computed after the first study's lockbox was seen (the reason for P1): no hypothesis."""
+    pr = pd.read_csv(RUNS / "nyc_pm25" / "references_preds.csv")
+    y, base = pr["pm25"].to_numpy(float), pr["plain TabPFN"].to_numpy(float)
+    out = {"aqi_mae_plain_tabpfn": M.AQI_MAE.score(y, base), "aqi_mae_gain_of_final_models": {}}
+    for d in ["holdout", "years", "forward"]:
+        out["aqi_mae_gain_of_final_models"][d] = _gain(y, base, pr[f"Autofit, design {d}"].to_numpy(float), M.AQI_MAE)
+    d1 = pr["Autofit, design holdout"].to_numpy(float)
+    contrib = (base - y) ** 2 - (d1 - y) ** 2
+    top = np.argsort(-contrib)[:4]
+    out["d1_lockbox_rmse_gain"] = {
+        "share_of_squared_error_gain_from_its_4_best_days": float(contrib[top].sum() / contrib.sum()),
+        "those_days": sorted(pr["date"].iloc[top].tolist()),
+        "share_of_days_improved": float(np.mean(contrib > 0)),
+        "mae_gain": gain_from_losses(np.abs(base - y), np.abs(d1 - y), M.MAE)}
+    return out
+
+
+V1_DAYS = ("2025-06-01", "2025-12-31")          # the held-out days GEOS-CF v1 forecasts cover
+
+
+def _gain(y: np.ndarray, base: np.ndarray, model: np.ndarray, metric=M.RMSE) -> dict:
+    lb, lm = metric.losses(y, base), metric.losses(y, model)
+    lo, hi = bootstrap_from_losses(lb, lm, metric)
+    return {"gain": gain_from_losses(lb, lm, metric), "interval90": [lo, hi], "days": int(len(y))}
+
+
+def p2() -> dict | None:
+    out = RUNS / "nyc_pm25_geoscf"
+    if not (out / "audit_holdout" / "decision.json").exists():
+        return None
+    sid = (out / "session_holdout.txt").read_text().strip()
+    audit = out / "audit_holdout"
+    lock = pd.read_csv(out / "lockbox.csv")
+    y = lock["pm25"].to_numpy(float)
+    z = np.load(audit / "final_errors.npz")                  # errors = prediction - truth, in git
+    base, final = z["lock_base"] + y, z["lock_model"] + y
+    ctrl = pd.read_csv(out / "control" / "control_lockbox.csv")
+    v1 = lock["date"].between(*V1_DAYS).to_numpy()
+    smoke = (lock["upstate_lag1"] >= 25).to_numpy()
+    pub = next((out / "published").glob("holdout_*/experiments"))
+    uses = sorted(f.stem for f in pub.glob("*.py") if "geoscf" in f.read_text())
+    table = pd.read_csv(audit / "experiments.csv")
+    decision = json.loads((audit / "decision.json").read_text())
+    p2b = _gain(y[v1], base[v1], final[v1])
+    p2c = _gain(y[v1], ctrl["control"].to_numpy(float)[v1], final[v1])
+    cols = _gain(y[v1], ctrl["control_without_columns"].to_numpy(float)[v1], ctrl["control"].to_numpy(float)[v1])
+    h2a, h2b, h2c = len(uses) >= 3, p2b["interval90"][0] > 0, p2c["gain"] > 0
+    rule = ("the table goes into P3's steered arm and the headline" if h2b and h2c else
+            "the value is in the data: the nightly job uses the two columns" if h2b else
+            "steering changed what Autofit built, not the result" if h2a else
+            "null result: neither the build nor the result changed")
+    steer = out / "steering_holdout.json"
+    return {
+        "session": sid, "metric": "rmse",
+        "P2a": {"rule": "at least 3 of 15 experiments use the table", "experiments_using_geoscf": uses,
+                "holds": bool(h2a)},
+        "P2b": {"rule": "final beats plain TabPFN without the table on 2025-06-01..2025-12-31, lower 90% bound > 0",
+                **p2b, "holds": bool(h2b)},
+        "P2c": {"rule": "final beats the control (plain TabPFN + the city cell's mean and max)", **p2c,
+                "holds": bool(h2c)},
+        "decision": rule,
+        "the_two_columns_alone": cols,
+        "gate_full_year": {k: decision[k] for k in ["deploy", "exit_code", "reason", "lockbox_gain",
+                                                    "lockbox_gain_interval", "cv_gain_concentration"]},
+        "aqi_mae_second_column_v1_days": _gain(y[v1], base[v1], final[v1], M.AQI_MAE),
+        "days_upstate_lag1_at_least_25": {"days": int(smoke.sum()),
+                                          "rmse_baseline": M.RMSE.score(y[smoke], base[smoke]),
+                                          "rmse_final": M.RMSE.score(y[smoke], final[smoke]),
+                                          "rmse_control": M.RMSE.score(y[smoke], ctrl["control"].to_numpy(float)[smoke])},
+        "rho_cv_lockbox": _rho(table),
+        "steering_replies": json.loads(steer.read_text()) if steer.exists() else None,
+    }
+
+
 def main() -> dict:
-    res = {"P1": p1()}
+    res = {"exploratory_first_study": exploratory(), "P1": p1(), "P2": p2()}
     (RUNS / "prereg_v2.json").write_text(json.dumps(res, indent=2))
     print(json.dumps(res, indent=2))
     return res

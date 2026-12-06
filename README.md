@@ -16,7 +16,7 @@ Autofit interface used: the command line (`autofit start / status / wait / score
 --json`), plus Autofit's Python package to reload each experiment's saved pipeline and refit it
 for the held-out year.
 
-## What happened, in four lines
+## What happened
 
 - Autofit ran 3 × 15 experiments under three validation designs: its recommended time holdout,
   leave-one-year-out, and folds that only look back (a new `--fold-order time` option, sent
@@ -26,11 +26,20 @@ for the held-out year.
   did so through the top 1% of days.
 - On the year Autofit never saw (June 2025 to May 2026), its final models scored +5.1%, -6.7%
   and -3.6% RMSE against plain TabPFN. Across experiments, CV gain and held-out gain correlated
-  at Spearman ρ = +0.25, -0.62 and -0.37.
+  at Spearman ρ = +0.25, -0.62 and -0.37. The +5.1% rests on four days too: they hold 153% of its
+  squared-error gain, and the model is better than plain TabPFN on 38.9% of the days.
+- Scored in US AQI points, the scale on which people read the forecast, all three final models
+  were worse than plain TabPFN on the held-out year: -7.0%, -6.6% and -9.2% in mean absolute error,
+  with 90% intervals below zero (computed after the fact).
+- A second, pre-registered round scored a session in AQI points. Its CV gain was no longer
+  concentrated in a few days, yet CV still pointed the wrong way (ρ = -0.45): a years-since-2015
+  trend column the agent added moved its CV gain from +0.4% to +6.0% and its held-out gain from
+  -1.7% to -7.1%. TabPFN's own forecasts stayed inside the range it had seen; a target relative
+  to yesterday got past that, and Autofit's harness does not allow one (a new issue).
 - Plain TabPFN itself beat persistence, climatology, XGBoost and Random Forest on that year (RMSE
   3.59 against 4.35 to 7.13).
-- The gate kept plain TabPFN all three times (exit code 3). Folds that only look back did not fix
-  the problem on their own: the smoke days dominate the metric whatever the folds are.
+- The gate kept plain TabPFN every time (exit code 3). Folds that only look back did not fix the
+  problem on their own, and neither did a metric that plays down the smoke days.
 
 ![The series and the three designs](figures/series_and_designs.png)
 
@@ -160,6 +169,48 @@ coloured, Autofit's final model of each design. (b) 27 July to 16 August 2025: m
 Queens College, the forecasts of plain TabPFN, XGBoost and Random Forest, and the upstate mean of the
 day before.*
 
+## Second round: a metric of the job, and TabPFN's ceiling
+
+Written down before it ran ([prereg/PREREGISTRATION_v2.md](prereg/PREREGISTRATION_v2.md), commit
+`730654d`), after the first study's held-out year had been seen. Outcomes in `runs/prereg_v2.json`
+(`python -m examples.nyc_pm25.prereg_v2`).
+
+### P1: the session scored in AQI points
+
+The daily forecast is read as an AQI category, so a 10 µg/m³ miss on a smoky day matters less than
+the same miss on a clean one. `examples/nyc_pm25/aqi_mae_metric.py` is an Autofit metric file:
+mean absolute error in AQI points (EPA breakpoints of February 2024), predicting the median. One
+session (`39c727`), identical to D1's otherwise; the gate audited and decided in the same metric
+(`--gate-metric aqi_mae`).
+
+| | Pre-registered | Result |
+|---|---|---|
+| P1a | CV gain and held-out gain agree (Spearman ρ ≥ +0.3) | no: ρ = -0.45 (the RMSE session: +0.25) |
+| P1b | the final model is at most 2% worse than plain TabPFN on the held-out year | no: -5.1% (90% interval -8.7% to -1.6%) |
+| Gate | | kept plain TabPFN (exit code 3) |
+
+By the pre-registered rule, RMSE stays the metric of the example, with AQI points as a second
+column. Only 32% of the final model's CV gain came from the top 1% of days, so the new metric did
+spread the gain; the reversal came from elsewhere. Experiment 006 is experiment 002 plus one
+column, `t_years`, the years since 2015-01-01. That column moved the CV gain from +0.4% to +6.0%
+and the held-out gain from -1.7% to -7.1%, and three of the four members of the final ensemble
+carry it. The validation fold comes after the training rows, as the held-out year does; the same
+column helped on the first and hurt on the second. In the RMSE session for D1 the agent had
+dropped its time index because "every forecast day lies beyond the training dates". The final
+model was also worse in RMSE (-9.6%).
+
+### TabPFN's ceiling
+
+Trained on 2015 to 2022 (highest day 58.7 µg/m³) and scored on 2023, plain TabPFN-4 forecast 24.3
+for 7 June 2023 (measured 202.6, the day before 91.9) and 25.9 for 8 June (measured 106.0, the day
+before 202.6). Its highest forecast of the year was 43.3. With the target taken relative to the
+day before, log((y + 1) / (y_yesterday + 1)), the same two forecasts were 35.3 and 79.5. The
+year's RMSE fell from 11.72 to 10.67, and from 3.91 to 3.79 without 6 to 9 June, though the
+relative target overshot on 9 June (50.0 against 14.3). Autofit's agent cannot try this: its
+harness refuses a target-transforming wrapper, and `REGRESSION_Y_PREPROCESS_TRANSFORMS` cannot
+use another column. `upstream/ISSUE_2.md` proposes a session option for it, with the repro
+(`python -m examples.nyc_pm25.ceiling`, two API calls).
+
 ## The gate
 
 `autofit_gate/decide.py`, fixed before the sessions: deploy Autofit's final model only if its
@@ -168,8 +219,9 @@ most half of it) or the 90% interval of its held-out gain is above zero. Otherwi
 TabPFN. Exit code 0 deploys, 3 keeps the baseline.
 
 On D2 and D3 the gate blocked models that lost to plain TabPFN on the held-out year. On D1 it
-also kept TabPFN, giving up a +5.1% held-out gain whose interval includes zero. That model's
-held-out MAE was 3.1% worse than plain TabPFN's. The rule is conservative on purpose: in this
+also kept TabPFN, giving up a +5.1% held-out gain whose interval includes zero. That gain came from
+four days (2025-06-08, 06-09, 08-01 and 08-08), and the model's held-out MAE was 3.1% worse than
+plain TabPFN's. The rule is conservative on purpose: in this
 setting, a CV gain that rests on eight days needs the held-out year to confirm it.
 
 ## In production
@@ -206,7 +258,8 @@ recommends a single latest-period holdout for rows in time order. The fork in
 `--fold-order time` (`fold_order: "time"` in the MCP tool). Each fold then trains only on the
 earlier folds and the negative rows. The change runs through the CLI, MCP, host checks, the
 status JSON, the report and the skill text, with tests (the full suite passes: 1,189 tests). D3
-ran on it. Issue and pull request: see `upstream/`.
+ran on it. Issue and pull request: see `upstream/`. A second issue (`upstream/ISSUE_2.md`) asks for
+a target relative to a column, with the ceiling repro above.
 
 ## Honest notes
 
@@ -219,8 +272,11 @@ ran on it. Issue and pull request: see `upstream/`.
   the forecast, which is worse, so live errors will be larger than the held-out ones.
 - The nightly job uses AirNow's preliminary values; the model was trained on the EPA's final ones.
 - RMSE was the session metric because it is Autofit's default for regression. On a series with
-  rare extremes it lets a few days choose the model. The gate catches that after the fact. A
-  metric chosen with the user up front would be the better fix.
+  rare extremes it lets a few days choose the model. A metric of the job (AQI points, P1) spread
+  the CV gain over more days but did not make CV agree with the held-out year.
+- The second round reuses the held-out year the first round had already scored, and its metric and
+  steering notes were chosen by someone who had seen it. The AQI rescoring of the first round's
+  models was computed after the fact.
 - The agent's spend (Autofit's own estimate, which it says comes out low): 0.82, 0.72 and 0.86 USD.
   Each session took about five minutes.
 
@@ -251,7 +307,9 @@ D3 needs the fork's `--fold-order time`: set `AUTOFIT_BIN` to its `autofit`. Nee
 |---|---|
 | `autofit_gate/` | the gate: `split`, `autofit_cli` (the CLI wrapper), `audit`, `decide`, `report`, `export`, `cli` |
 | `examples/nyc_pm25/` | the task: data sources, table builder, Autofit context, nightly job, retrain config, the simple references (`references.py`), the map (`study_area.py`, Natural Earth outlines in `static/`) |
-| `prereg/PREREGISTRATION.md` | the plan, committed before the sessions |
+| `prereg/PREREGISTRATION.md`, `prereg/PREREGISTRATION_v2.md` | the plan, committed before the sessions; the second round |
+| `autofit_gate/metrics.py`, `examples/nyc_pm25/aqi_mae_metric.py` | the gate's metrics (RMSE, MAE, AQI points); the Autofit metric file |
+| `examples/nyc_pm25/prereg_v2.py`, `examples/nyc_pm25/ceiling.py` | the second round's outcomes; the ceiling repro |
 | `runs/nyc_pm25/` | splits, audits (`audit_*/experiments.csv`, `decision.json`), Autofit's session reports and the agent's scripts (`published/`), `summary.json` |
 | `figures/` | the figures above |
 | `deploy/`, `.github/workflows/` | systemd timers and the GitHub Actions workflow |

@@ -1,4 +1,44 @@
 {
+  "exploratory_first_study": {
+    "aqi_mae_plain_tabpfn": 7.164652466100024,
+    "aqi_mae_gain_of_final_models": {
+      "holdout": {
+        "gain": -0.06971446952974891,
+        "interval90": [
+          -0.10495041840757656,
+          -0.02247146876809164
+        ],
+        "days": 365
+      },
+      "years": {
+        "gain": -0.06623223410810852,
+        "interval90": [
+          -0.10532350549088729,
+          -0.019925191961666724
+        ],
+        "days": 365
+      },
+      "forward": {
+        "gain": -0.09229164570271542,
+        "interval90": [
+          -0.12227157924175848,
+          -0.0539286549593513
+        ],
+        "days": 365
+      }
+    },
+    "d1_lockbox_rmse_gain": {
+      "share_of_squared_error_gain_from_its_4_best_days": 1.5316357116286725,
+      "those_days": [
+        "2025-06-08",
+        "2025-06-09",
+        "2025-08-01",
+        "2025-08-08"
+      ],
+      "share_of_days_improved": 0.38904109589041097,
+      "mae_gain": -0.03061188041827889
+    }
+  },
   "P1": {
     "session": "39c727",
     "metric": "aqi_mae",
@@ -56,5 +96,6 @@
         "011_no_feature_signflip": true
       }
     }
-  }
+  },
+  "P2": null
 }
