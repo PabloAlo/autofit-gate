@@ -21,7 +21,15 @@ leave-one-year-out session the four experiments that look best in CV all lose 4%
 held-out year: a fractional-year trend feature, for example, interpolates between the years
 around each fold and has to extrapolate on new days.
 
-### Two things that would have helped
+A fourth session, scored in AQI points (a metric file) so that the smoke days no longer dominate,
+still pointed the wrong way: 32% of its final model's CV gain comes from the top 1% of days, yet CV
+gain and held-out gain correlate at Spearman -0.45 across its experiments. One column explains
+most of it. Experiment 006 is experiment 002 plus `t_years`, the years since 2015-01-01: it moved
+the CV gain from +0.4% to +6.0% and the held-out gain from -1.7% to -7.1%, and three of the four
+members of the final ensemble carry it. The validation fold comes after the training rows, as the
+held-out year does; the same column helped on the first and hurt on the second.
+
+### Three things that would have helped
 
 - Per-fold scores in the leaderboard and the report (the agent wrote its own `perfold.py` in an
   earlier session to see them), and a warning when most of an experiment's CV gain comes from a
@@ -30,6 +38,8 @@ around each fold and has to extrapolate on new days.
   (`fold_order: "time"` in `start_session`): each fold trains only on the earlier folds and the
   negative rows. On its own it did not fix this series (the smoke days dominate the metric
   whatever the folds are), but it removes the training-on-the-future part.
+- A note in the agent's guidance that a trend built from the date has to extrapolate on every
+  day the model will predict, so a single recent validation fold can reward it by chance.
 
 ### Repro
 

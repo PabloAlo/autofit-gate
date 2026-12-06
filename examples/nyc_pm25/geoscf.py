@@ -1,13 +1,14 @@
 """NASA GEOS-CF surface PM2.5 forecasts for the city and upstate, as a lookup table for Autofit (P2).
 
-    python -m examples.nyc_pm25.geoscf download --start 2019-01-01 --end 2025-12-31   # one request a second
+    python -m examples.nyc_pm25.geoscf download --start 2020-04-25 --end 2025-12-31   # 4 requests at a time
     python -m examples.nyc_pm25.geoscf table                                          # -> tables/geoscf_nyc.csv
 
 For each day D, the forecast run issued at 12z on D-1 (written by about 23 UTC, so known on the
 evening before D): the hourly mean surface PM2.5 at 35% relative humidity (`pm25_rh35_gcc`, µg/m³)
 for the 24 hours of D in local standard time (05:30z on D to 04:30z on D+1), on five cells of the
 0.25° grid: the city's (40.75°N, 73.75°W), two to the north (41.75°N and 42.75°N at 73.75°W) and two
-to the north-west (41.75°N 74.75°W, 42.75°N 75.75°W). GEOS-CF v1 forecasts cover 2019 to 2025.
+to the north-west (41.75°N 74.75°W, 42.75°N 75.75°W). The v1 forecast runs before 2020-04-24 are
+30 hours long and stop at 17:30z on D, so the table starts on 2020-04-25 and ends on 2025-12-31.
 Source: NASA GMAO, OPeNDAP at opendap.nccs.nasa.gov (Keller et al. 2021, doi:10.1029/2020MS002413).
 The raw responses are cached in data/raw/geoscf/ (not in git); the table is long: date, cell, hour, pm25.
 """
@@ -76,28 +77,34 @@ def parse(text: str) -> np.ndarray:
     return vals
 
 
-def download(start: date, end: date, pause: float = 1.0, log=print) -> dict:
+def _one(run: date, pause: float) -> str:
+    """Fetch and cache one run; returns 'got', 'missing' or 'cached'."""
+    f = CACHE / f"{run:%Y%m%d}_12z.txt"
+    miss = CACHE / f"{run:%Y%m%d}_12z.missing"
+    if f.exists() or miss.exists():
+        return "cached"
+    text = fetch(run)
+    time.sleep(pause)
+    if text is None:
+        miss.write_text("no run on the server\n")
+        return "missing"
+    parse(text)
+    f.write_text(text)
+    return "got"
+
+
+def download(start: date, end: date, pause: float = 0.5, workers: int = 1, log=print) -> dict:
+    """One request per run date, `workers` at a time (each server answer takes several seconds)."""
+    from concurrent.futures import ThreadPoolExecutor
     CACHE.mkdir(parents=True, exist_ok=True)
-    got = missing = 0
-    day = start
-    for _ in range((end - start).days + 1):            # bounded: one request per day at most
-        run = day - timedelta(days=1)
-        f = CACHE / f"{run:%Y%m%d}_12z.txt"
-        miss = CACHE / f"{run:%Y%m%d}_12z.missing"
-        if not f.exists() and not miss.exists():
-            text = fetch(run)
-            if text is None:
-                miss.write_text("no run on the server\n")
-                missing += 1
-            else:
-                parse(text)
-                f.write_text(text)
-                got += 1
-            time.sleep(pause)
-        if day.day == 1:
-            log(f"{day}: {got} downloaded, {missing} missing so far")
-        day += timedelta(days=1)
-    return {"downloaded": got, "missing": missing}
+    runs = [start - timedelta(days=1) + timedelta(days=i) for i in range((end - start).days + 1)]
+    counts = {"got": 0, "missing": 0, "cached": 0}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for i, status in enumerate(pool.map(lambda r: _one(r, pause), runs)):
+            counts[status] += 1
+            if (i + 1) % 100 == 0:
+                log(f"{runs[i] + timedelta(days=1)}: {counts}")
+    return counts
 
 
 def table() -> pd.DataFrame:
@@ -120,13 +127,14 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     d = sub.add_parser("download")
-    d.add_argument("--start", default="2019-01-01")
+    d.add_argument("--start", default="2020-04-25")
     d.add_argument("--end", default="2025-12-31")
-    d.add_argument("--pause", type=float, default=1.0)
+    d.add_argument("--pause", type=float, default=0.5)
+    d.add_argument("--workers", type=int, default=4)
     sub.add_parser("table")
     a = p.parse_args()
     if a.cmd == "download":
-        print(download(date.fromisoformat(a.start), date.fromisoformat(a.end), a.pause))
+        print(download(date.fromisoformat(a.start), date.fromisoformat(a.end), a.pause, a.workers))
     else:
         table()
 

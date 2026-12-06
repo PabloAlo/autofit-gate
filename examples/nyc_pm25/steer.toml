@@ -1,0 +1,14 @@
+# Steering notes for P2 (prereg/PREREGISTRATION_v2.md), sent by `autofit-gate start --steer-file` with
+# `autofit steer` once the session's baseline is scored. The text is fixed in the pre-registration.
+
+[[note]]
+text = """The smoke seen at the upstate monitors often passes over the city or misses it. The table \
+`geoscf` holds NASA GEOS-CF's forecast of surface PM2.5 for the city's grid cell and four cells to the \
+north, issued the evening before."""
+
+[[note]]
+text = """GEOS-CF overestimates smoke: use it as a signal (differences, ratios to yesterday, ranks), not \
+as the answer."""
+
+[[note]]
+text = """Every day to forecast comes after the training days: the date itself is not a feature."""
