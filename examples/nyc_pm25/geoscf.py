@@ -11,6 +11,8 @@ to the north-west (41.75°N 74.75°W, 42.75°N 75.75°W). The v1 forecast runs b
 30 hours long and stop at 17:30z on D, so the table starts on 2020-04-25 and ends on 2025-12-31.
 Source: NASA GMAO, OPeNDAP at opendap.nccs.nasa.gov (Keller et al. 2021, doi:10.1029/2020MS002413).
 The raw responses are cached in data/raw/geoscf/ (not in git); the table is long: date, cell, hour, pm25.
+A response whose time axis is not the run's hours (a server fault seen for a few runs) is kept as
+`<run>.bad` and left out, so that day has no row.
 """
 from __future__ import annotations
 
@@ -57,13 +59,18 @@ def fetch(run: date, tries: int = 3, timeout: int = 60) -> str | None:
     raise RuntimeError(f"no answer for the run of {run} after {tries} tries")
 
 
+class BadTimeAxis(ValueError):
+    """The server returned a time axis that is not the run's hours (seen for a few runs)."""
+
+
 def parse(text: str) -> np.ndarray:
     """Values as [hour, lat, lon] (24 x 3 x 3), checking that the first hour is 05:30z."""
     vals, times, part = np.full((24, 3, 3), np.nan), [], "data"
     for line in text.splitlines():
         line = line.strip()
         if line.startswith("time,"):
-            part = "time"
+            if part != "done":                           # the time map comes twice: read the first
+                part = "time"
             continue
         if part == "data" and line.startswith("["):
             idx, rest = line.split("]", 3)[:3], line.split(",", 1)[1]
@@ -72,8 +79,9 @@ def parse(text: str) -> np.ndarray:
         elif part == "time" and line and line[0].isdigit():
             times += [float(v) for v in line.split(",")]
             part = "done"
-    if not times or abs((times[0] % 1) * 24 - 5.5) > 0.01:
-        raise ValueError("unexpected time axis: the first hour should be 05:30z on day D")
+    steps = np.diff(times) if len(times) > 1 else np.array([0.0])
+    if not times or abs((times[0] % 1) * 24 - 5.5) > 0.01 or np.any(np.abs(steps - 1 / 24) > 1e-3):
+        raise BadTimeAxis("unexpected time axis: hourly steps from 05:30z on day D expected")
     return vals
 
 
@@ -85,7 +93,8 @@ def _one(run: date, pause: float, state: dict) -> str:
     """Fetch and cache one run: 'got', 'missing' (no such run), 'cached' or 'failed' (retry later)."""
     f = CACHE / f"{run:%Y%m%d}_12z.txt"
     miss = CACHE / f"{run:%Y%m%d}_12z.missing"
-    if f.exists() or miss.exists():
+    bad = CACHE / f"{run:%Y%m%d}_12z.bad"
+    if f.exists() or miss.exists() or bad.exists():
         return "cached"
     if state["consecutive_failures"] >= 10:
         raise ServerDown("10 runs in a row without an answer: the server looks down, try later")
@@ -100,7 +109,11 @@ def _one(run: date, pause: float, state: dict) -> str:
     if text is None:
         miss.write_text("no run on the server\n")
         return "missing"
-    parse(text)
+    try:
+        parse(text)
+    except BadTimeAxis:
+        bad.write_text(text)                             # kept for the record, left out of the table
+        return "bad"
     f.write_text(text)
     return "got"
 
@@ -110,7 +123,7 @@ def download(start: date, end: date, pause: float = 1.0, workers: int = 2, log=p
     from concurrent.futures import ThreadPoolExecutor
     CACHE.mkdir(parents=True, exist_ok=True)
     runs = [start - timedelta(days=1) + timedelta(days=i) for i in range((end - start).days + 1)]
-    counts = {"got": 0, "missing": 0, "cached": 0, "failed": 0}
+    counts = {"got": 0, "missing": 0, "cached": 0, "failed": 0, "bad": 0}
     state = {"consecutive_failures": 0}
     failed = []
     with ThreadPoolExecutor(max_workers=workers) as pool:
