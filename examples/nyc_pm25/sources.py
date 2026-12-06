@@ -164,7 +164,7 @@ def model_table(daily: pd.DataFrame, weather: pd.DataFrame) -> pd.DataFrame:
     up = daily["upstate"].reindex(idx)
     w = weather.reindex(idx)
     t = pd.DataFrame(index=idx)
-    t["pm25"] = pm                                   # the target: the day's city mean
+    t["pm25"] = pm                                   # the target: the day's mean at the target monitor
     for k in range(1, 8):
         t[f"pm_lag{k}"] = pm.shift(k)
     t["pm_mean7"] = pm.shift(1).rolling(7, min_periods=5).mean()

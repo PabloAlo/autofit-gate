@@ -147,11 +147,11 @@ those days, then refits on all of them; Random Forest uses fixed settings.
 | Autofit, design years | 3.82 | 2.26 | -6.7% (-17.4%, +5.5%) |
 | Autofit, design forward | 3.72 | 2.28 | -3.6% (-10.4%, +3.6%) |
 
-Plain TabPFN beats every simple reference on the held-out year, by a wide margin over persistence.
-XGBoost's RMSE comes from a few days. In early August 2025 the upstate monitors read 25 to 37
-µg/m³ the day before while the city stayed between 6 and 22: XGBoost, which learnt from June 2023
-that high upstate readings come before the city's worst days, forecast 51 to 76. Without its three
-worst days its RMSE would be 4.47.
+Plain TabPFN beats every simple reference on the held-out year: all five intervals lie below zero.
+XGBoost's RMSE comes from a few days. From 4 to 9 August 2025 the mean of the upstate monitors
+was 25 to 37 µg/m³ the day before, while Queens College measured 6 to 22 on the four days XGBoost
+forecast 51 to 76. Of the 3,759 days the models saw, 12 had an upstate mean of 25 or more, and 8 of
+them fall in June-July 2023. Without its three worst days XGBoost's RMSE would be 4.47.
 
 ![References](figures/heldout_references.png)
 
