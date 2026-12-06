@@ -33,7 +33,8 @@ A fifth session got NASA's GEOS-CF smoke forecast as a lookup table (`--table`) 
 sent with `autofit steer`. Its final model's CV gain still came from the top 1% of days (104%), but
 CV and held-out gains agreed this time (Spearman +0.69 across 13 experiments), and the final model
 gained 19.7% RMSE on the held-out year (90% interval +8.6% to +29.1%). With a feature that
-anticipates the extreme days, the same validation fold ranked the experiments well.
+anticipates the extreme days, the same validation fold ranked the experiments well. Three more
+held-out years set up the same way (2021-22, 2023-24 and 2024-25) gave +2.1%, +10.1% and +6.7%.
 
 ### Three things that would have helped
 
