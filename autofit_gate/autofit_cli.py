@@ -37,22 +37,32 @@ def run(args: list[str], *, session_root: str | None = None, timeout: int = 900,
 
 
 def start(data: Path, target: str, *, context: str | None = None, metric: str | None = None,
-          max_iterations: int | None = None, model: str | None = None, effort: str | None = None,
-          max_cost: float | None = None, fold_order: str | None = None, drop: list[str] = (),
+          metric_file: str | None = None, max_iterations: int | None = None, model: str | None = None,
+          effort: str | None = None, max_cost: float | None = None, fold_order: str | None = None,
+          drop: list[str] = (), tables: dict[str, str] | None = None,
           session_root: str | None = None) -> str:
     args = ["start", str(data), "--target", target]
-    for flag, value in [("--context", context), ("--metric", metric), ("--max-iterations", max_iterations),
-                        ("--model", model), ("--effort", effort), ("--max-cost", max_cost),
-                        ("--fold-order", fold_order)]:
+    if metric_file is not None:
+        metric_file = str(Path(metric_file).resolve())
+    for flag, value in [("--context", context), ("--metric", metric), ("--metric-file", metric_file),
+                        ("--max-iterations", max_iterations), ("--model", model), ("--effort", effort),
+                        ("--max-cost", max_cost), ("--fold-order", fold_order)]:
         if value is not None:
             args += [flag, str(value)]
     for col in drop:
         args += ["--drop", col]
+    for name, path in (tables or {}).items():
+        args += ["--table", f"{name}={Path(path).resolve()}"]
     out = run(args, session_root=session_root, timeout=600)
     sid = out.get("session_id") or out.get("id") or out.get("session")
     if not sid:
         raise AutofitError(f"no session id in {out}")
     return sid
+
+
+def steer(sid: str, text: str, session_root: str | None = None) -> str:
+    """Tell the running agent a fact or a direction (`autofit steer`); returns Autofit's reply."""
+    return run(["steer", "-s", sid, text], session_root=session_root, timeout=120, as_json=False)
 
 
 def status(sid: str, session_root: str | None = None) -> dict:

@@ -11,6 +11,10 @@ For every scored experiment of an Autofit session:
                           call per experiment)
 The final model is scored on the lockbox through `autofit predict`, so the gate sees exactly
 what would be deployed.
+
+With another gate metric (`metric="aqi_mae"`), `cv_gain`, `concentration`, the fold gains and
+`lockbox_gain` are measured with it, and its scores get their own columns (`cv_aqi_mae`,
+`lockbox_aqi_mae`); the RMSE columns stay, with `cv_rmse_gain` and `lockbox_rmse_gain`.
 """
 from __future__ import annotations
 
@@ -22,7 +26,8 @@ import numpy as np
 import pandas as pd
 
 from . import autofit_cli
-from .decide import concentration, rmse
+from . import metrics as M
+from .decide import concentration_from_losses, gain_from_losses, rmse
 
 
 def session_paths(session_root: Path, sid: str) -> dict:
@@ -53,8 +58,9 @@ def _oof(path: Path, prefix: str = "") -> tuple[np.ndarray, np.ndarray] | None:
     return np.load(i), preds
 
 
-def cv_table(paths: dict, target: str) -> tuple[pd.DataFrame, dict]:
-    """One row per experiment: CV RMSE and gain over the baseline, per-fold RMSE, concentration."""
+def cv_table(paths: dict, target: str, metric: str = "rmse") -> tuple[pd.DataFrame, dict]:
+    """One row per experiment: CV score and gain over the baseline, per-fold scores, concentration."""
+    m = M.get(metric)
     train = pd.read_csv(paths["work"] / "train.csv")
     y = train[_target_col(train, target)].to_numpy(float)
     folds = train["fold"].to_numpy() if "fold" in train else None
@@ -73,15 +79,21 @@ def cv_table(paths: dict, target: str) -> tuple[pd.DataFrame, dict]:
         err = pd.Series(pred - y[idx], index=idx)
         common = err.index.intersection(base_err.index)
         e, b = err.loc[common].to_numpy(), base_err.loc[common].to_numpy()
+        yc = y[common.to_numpy()]
+        le, lb = m.losses(yc, yc + e), m.losses(yc, yc + b)
         row = {"experiment": d.name, "description": r.get("description", ""),
                "session_score": (r.get("metrics") or {}).get("score"),
-               "cv_rmse": rmse(e), "cv_gain": 1 - rmse(e) / rmse(b),
-               "concentration": concentration(b, e), "cv_rows": int(len(common))}
+               "cv_rmse": rmse(e)}
+        if m is not M.RMSE:
+            row[f"cv_{m.name}"] = m.reduce(le)
+            row["cv_rmse_gain"] = 1 - rmse(e) / rmse(b)
+        row.update({"cv_gain": gain_from_losses(lb, le, m),
+                    "concentration": concentration_from_losses(lb, le), "cv_rows": int(len(common))})
         if folds is not None:
             for f in sorted(set(folds[common])):
-                m = folds[common] == f
-                row[f"fold_{int(f)}_rmse"] = rmse(e[m])
-                row[f"fold_{int(f)}_gain"] = 1 - rmse(e[m]) / rmse(b[m])
+                k = folds[common] == f
+                row[f"fold_{int(f)}_{m.name}"] = m.reduce(le[k])
+                row[f"fold_{int(f)}_gain"] = gain_from_losses(lb[k], le[k], m)
         rows.append(row)
         errors[d.name] = (common, e, b)
     ens = _oof(paths["exp"], "best_ensemble_")
@@ -91,7 +103,7 @@ def cv_table(paths: dict, target: str) -> tuple[pd.DataFrame, dict]:
         common = err.index.intersection(base_err.index)
         e, b = err.loc[common].to_numpy(), base_err.loc[common].to_numpy()
         errors["final_ensemble"] = (common, e, b)
-    extra = {"base_err": base_err, "dates": dates, "folds": folds, "y": y}
+    extra = {"base_err": base_err, "dates": dates, "folds": folds, "y": y, "metric": m.name}
     return pd.DataFrame(rows), {"errors": errors, **extra}
 
 
@@ -105,8 +117,9 @@ def refit_predict(pipeline_pkl: Path, X: pd.DataFrame, y: pd.Series, X_new: pd.D
 
 
 def lockbox_table(paths: dict, target: str, lockbox: pd.DataFrame, experiments: list[str],
-                  cache: Path) -> pd.DataFrame:
-    """Lockbox RMSE and MAE of each experiment refit on all selection rows; cached per experiment."""
+                  cache: Path, metric: str = "rmse") -> pd.DataFrame:
+    """Lockbox scores of each experiment refit on all selection rows; cached per experiment."""
+    m = M.get(metric)
     # Autofit's model signs the TabPFN client in itself (TABPFN_TOKEN or `autofit login`).
     train = pd.read_csv(paths["work"] / "train.csv")
     tcol = _target_col(train, target)
@@ -124,11 +137,17 @@ def lockbox_table(paths: dict, target: str, lockbox: pd.DataFrame, experiments: 
             pred = refit_predict(paths["exp"] / name / "pipeline.pkl", X, y, X_new)
             np.save(f, pred)
         e = pred - y_new
-        rows.append({"experiment": name, "lockbox_rmse": rmse(e), "lockbox_mae": float(np.mean(np.abs(e)))})
+        row = {"experiment": name, "lockbox_rmse": rmse(e), "lockbox_mae": float(np.mean(np.abs(e)))}
+        if m not in (M.RMSE, M.MAE):
+            row[f"lockbox_{m.name}"] = m.score(y_new, pred)
+        rows.append(row)
     out = pd.DataFrame(rows)
     base = out.iloc[0]
-    out["lockbox_gain"] = 1 - out["lockbox_rmse"] / base["lockbox_rmse"]
+    score_col = f"lockbox_{m.name}"
+    out["lockbox_gain"] = 1 - out[score_col] / base[score_col]
     out["lockbox_mae_gain"] = 1 - out["lockbox_mae"] / base["lockbox_mae"]
+    if m is not M.RMSE:
+        out["lockbox_rmse_gain"] = 1 - out["lockbox_rmse"] / base["lockbox_rmse"]
     return out
 
 
