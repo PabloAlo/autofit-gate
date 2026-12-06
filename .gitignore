@@ -9,3 +9,5 @@ data/live/
 runs/*/session_reports/
 data/raw/geoscf/
 data/raw/geoscf_download.log
+runs/p3/*/data.csv
+runs/p3/*/geoscf.csv
