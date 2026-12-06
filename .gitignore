@@ -7,3 +7,4 @@ runs/*/audit_*/lockbox_preds/
 data/live/
 *.egg-info/
 runs/*/session_reports/
+data/raw/geoscf/

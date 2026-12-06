@@ -1,0 +1,83 @@
+{
+  "train_rows": 2879,
+  "train_max_pm25": 58.71,
+  "test_rows": 365,
+  "credits_estimate_per_call": 12000,
+  "features": [
+    "pm_lag1",
+    "pm_lag2",
+    "pm_lag3",
+    "pm_lag4",
+    "pm_lag5",
+    "pm_lag6",
+    "pm_lag7",
+    "pm_mean7",
+    "pm_max7",
+    "pm_mean28",
+    "upstate_lag1",
+    "upstate_lag2",
+    "tmax",
+    "tmin",
+    "tmean",
+    "precip",
+    "wind_max",
+    "swrad",
+    "rh",
+    "pmsl",
+    "cloud",
+    "wind_dir_sin",
+    "wind_dir_cos",
+    "tmax_lag1",
+    "precip_lag1",
+    "wind_max_lag1",
+    "dow",
+    "doy_sin",
+    "doy_cos"
+  ],
+  "deviation": "daily means below 0 read as 0 inside the relative transform only",
+  "train_days_below_zero": 3,
+  "level": {
+    "rmse_2023": 11.723404839513586,
+    "aqi_mae_2023": 8.684993198374391,
+    "rmse_2023_without_6_to_9_june": 3.9072849218139765,
+    "aqi_mae_2023_without_6_to_9_june": 7.560516645267756,
+    "max_forecast_2023": 43.26492278046212
+  },
+  "relative": {
+    "rmse_2023": 10.67174526331418,
+    "aqi_mae_2023": 8.327299675255025,
+    "rmse_2023_without_6_to_9_june": 3.7940642202025856,
+    "aqi_mae_2023_without_6_to_9_june": 7.329763287254966,
+    "max_forecast_2023": 79.45541658152374
+  },
+  "smoke_days": [
+    {
+      "date": "2023-06-06",
+      "measured": 91.94,
+      "day_before": 12.07,
+      "level": 12.21638798900868,
+      "relative": 11.996493939805724
+    },
+    {
+      "date": "2023-06-07",
+      "measured": 202.6,
+      "day_before": 91.94,
+      "level": 24.311066258651348,
+      "relative": 35.276502319151696
+    },
+    {
+      "date": "2023-06-08",
+      "measured": 106.0,
+      "day_before": 202.6,
+      "level": 25.892006604006053,
+      "relative": 79.45541658152374
+    },
+    {
+      "date": "2023-06-09",
+      "measured": 14.26,
+      "day_before": 106.0,
+      "level": 23.930564749753508,
+      "relative": 50.0251280188636
+    }
+  ]
+}
