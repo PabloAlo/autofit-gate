@@ -1,15 +1,6 @@
 """TabPFN's ceiling on an unseen extreme, and a target relative to yesterday (pre-registration v2, issue pilot).
 
     TABPFN_TOKEN=... python -m examples.nyc_pm25.ceiling [--dry-run]
-
-Plain TabPFN-4 (server defaults, median of the predictive distribution) trained on 2015-02-01 to
-2022-12-31 and scored on 2023, the year of the Canadian smoke, twice: with the target as it is, and
-with z = log((pm25 + 1) / (pm_lag1 + 1)), turned back with (pm_lag1 + 1) * exp(z) - 1 (a median
-stays a median through that map). Three daily means of the training years are negative (instrument
-noise, down to -1.45 µg/m³) and log(y + 1) fails below -1, so the transform reads negative values as
-0 (a deviation from the pre-registered formula, recorded in the output).
-Features: every column but the target and the date. Two API calls; each arm's forecasts are saved
-as soon as they arrive. Writes runs/ceiling/ceiling.json and the 2023 forecasts.
 """
 from __future__ import annotations
 

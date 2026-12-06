@@ -1,9 +1,6 @@
 """Map of the example: the target monitor, the other city monitors and the upstate ones behind `upstate_lag*`.
 
     python -m examples.nyc_pm25.study_area          # writes figures/study_area.png
-
-Monitor coordinates from the EPA AQS 2025 daily file (data/raw/aqs_ny_sites_2025.csv); land, lakes and
-state borders from Natural Earth 1:50m (public domain), clipped in examples/nyc_pm25/static/.
 """
 from __future__ import annotations
 

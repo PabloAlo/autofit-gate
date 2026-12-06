@@ -1,13 +1,4 @@
-"""The deployment rule, fixed in prereg/PREREGISTRATION.md before any session ran.
-
-Deploy Autofit's final model if its lockbox gain is positive and either its CV gain is not
-concentrated in a few days or the lockbox interval says the gain is real. Otherwise keep plain
-TabPFN. Exit code 0 deploys, 3 keeps the baseline.
-
-The gains are measured with the gate's metric (`autofit_gate.metrics`): RMSE unless the run says
-otherwise (prereg/PREREGISTRATION_v2.md adds the error in AQI points). The rule is the same for
-every metric; with RMSE it gives exactly the decisions of the first study.
-"""
+"""The deployment rule, fixed in prereg/PREREGISTRATION.md before any session ran."""
 from __future__ import annotations
 
 import numpy as np
@@ -22,8 +13,6 @@ LEVEL = 0.90
 DEPLOY, KEEP_BASELINE = 0, 3
 
 
-# --- any metric, from the loss of each row -------------------------------------------------
-
 def gain_from_losses(loss_base: np.ndarray, loss_model: np.ndarray, metric=M.RMSE) -> float:
     """Relative gain over the baseline: positive when the model's score is lower (better)."""
     m = M.get(metric)
@@ -32,11 +21,7 @@ def gain_from_losses(loss_base: np.ndarray, loss_model: np.ndarray, metric=M.RMS
 
 def concentration_from_losses(loss_base: np.ndarray, loss_model: np.ndarray,
                               top: float = TOP_SHARE) -> float | None:
-    """Share of the total loss reduction that comes from the top `top` share of rows.
-
-    Rows are ranked by how much the model reduced their loss. None when the model did not
-    reduce the total loss (no gain to explain).
-    """
+    """Share of the total loss reduction that comes from the top `top` share of rows."""
     contrib = np.asarray(loss_base) - np.asarray(loss_model)
     total = contrib.sum()
     if total <= 0:
@@ -62,8 +47,6 @@ def bootstrap_from_losses(loss_base: np.ndarray, loss_model: np.ndarray, metric=
     return float(lo), float(hi)
 
 
-# --- RMSE on errors (prediction minus truth), as in the first study ---------------------------
-
 def rmse(e: np.ndarray) -> float:
     return float(np.sqrt(np.mean(e ** 2)))
 
@@ -83,8 +66,6 @@ def block_bootstrap(err_base: np.ndarray, err_model: np.ndarray, block: int = BL
     """Interval of the lockbox RMSE gain, resampling whole weeks of consecutive days."""
     return bootstrap_from_losses(err_base ** 2, err_model ** 2, M.RMSE, block, n, level, seed)
 
-
-# --- the rule ---------------------------------------------------------------------------------
 
 def _losses(metric: M.Metric, err: np.ndarray, y: np.ndarray | None) -> np.ndarray:
     """Row losses from errors; any metric but RMSE and MAE needs the truth (pred = y + err)."""

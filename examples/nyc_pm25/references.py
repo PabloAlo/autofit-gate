@@ -1,11 +1,6 @@
 """Simple references on the held-out year: persistence, a 7-day mean, climatology, XGBoost, Random Forest.
 
     python -m examples.nyc_pm25.references runs/nyc_pm25
-
-Every reference sees the same 3,759 days Autofit saw and is scored on the same held-out year, against
-plain TabPFN refit on those days (the audit's baseline predictions) and Autofit's final models. XGBoost
-picks its number of trees on the latest 20% of the days it sees (never on the held-out year), then
-refits on all of them. Writes runs/nyc_pm25/references.csv and references_preds.csv.
 """
 from __future__ import annotations
 

@@ -5,14 +5,6 @@
     autofit-gate audit   OUT_DIR --design forward --session ID --target pm25
     autofit-gate decide  OUT_DIR --design forward            # exit 0: deploy Autofit, 3: keep plain TabPFN
     autofit-gate retrain CONFIG.toml                         # all of the above, for cron or CI
-
-`start` also takes `--metric-file` (a metric of the job, such as the error in AQI points), extra
-tables (`--table name=path`) and a file of steering notes (`--steer-file notes.toml`), sent to the
-agent with `autofit steer` once its baseline is scored and kept with the agent's replies.
-`audit` and `decide` take `--gate-metric` (rmse, mae or aqi_mae; default rmse).
-
-Autofit runs through its own command line (`autofit`, or `AUTOFIT_BIN`), so nothing here needs
-Claude Code open.
 """
 from __future__ import annotations
 
@@ -132,7 +124,7 @@ def cmd_decide(a) -> int:
 
 
 def cmd_retrain(a) -> int:
-    """The scheduled job: prepare, split, run Autofit, audit, decide. Exit code of the decision."""
+    """The scheduled job: prepare, split, run Autofit, audit, decide."""
     cfg = tomllib.loads(Path(a.config).read_text())
     out = Path(cfg["out"])
     ns = argparse.Namespace

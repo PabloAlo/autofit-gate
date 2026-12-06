@@ -1,21 +1,4 @@
-"""What the session's cross-validation saw, and what holds on the lockbox.
-
-For every scored experiment of an Autofit session:
-  cv_rmse, cv_gain        from its out-of-fold predictions (the files Autofit keeps per experiment),
-                          against the session's baseline on the same rows
-  fold_rmse               the RMSE of each validation fold
-  concentration           the share of its CV gain (in squared error) from the top 1% of days
-  lockbox_rmse, lockbox_gain
-                          the experiment's pipeline refit on all the selection rows and scored on
-                          the lockbox, against the baseline refit the same way (one TabPFN API
-                          call per experiment)
-The final model is scored on the lockbox through `autofit predict`, so the gate sees exactly
-what would be deployed.
-
-With another gate metric (`metric="aqi_mae"`), `cv_gain`, `concentration`, the fold gains and
-`lockbox_gain` are measured with it, and its scores get their own columns (`cv_aqi_mae`,
-`lockbox_aqi_mae`); the RMSE columns stay, with `cv_rmse_gain` and `lockbox_rmse_gain`.
-"""
+"""What the session's cross-validation saw, and what holds on the lockbox."""
 from __future__ import annotations
 
 import json

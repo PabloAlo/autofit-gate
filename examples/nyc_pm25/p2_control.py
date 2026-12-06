@@ -1,14 +1,6 @@
 """P2's control (prereg/PREREGISTRATION_v2.md): plain TabPFN with two GEOS-CF columns, no Autofit.
 
     python -m examples.nyc_pm25.p2_control [--dry-run]
-
-The city cell's forecast for day D (issued at 12z on D-1), as its daily mean and maximum, joined to
-the 3,759 days given to Autofit and to the held-out year (empty where the table has no row: before
-2020-04-25 and after 2025-12-31). Plain TabPFN-4 (server defaults) is fit on all the selection
-rows and predicts the held-out year: one API call. A second call does the same without the two
-columns (same features otherwise, no date), so the pair isolates the columns. A third fits on the
-validation design's training rows (fold -1) and predicts its validation rows (fold 0), for the CV
-side. Writes runs/nyc_pm25_geoscf/control/.
 """
 from __future__ import annotations
 

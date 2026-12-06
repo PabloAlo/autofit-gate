@@ -1,10 +1,6 @@
 """Build the example table: tomorrow's PM2.5 at Queens College, New York City.
 
     python -m examples.nyc_pm25.prepare            # writes data/nyc_pm25.csv
-
-Downloads the yearly EPA AQS files (2015-2026, ~80 MB in all, kept in data/raw/aqs/), keeps the
-New York State monitors (data/raw/aqs_ny_site_daily_pm25.csv), adds the ERA5 daily weather at
-Central Park from Open-Meteo (data/raw/weather_central_park.csv) and writes one row per day.
 """
 from __future__ import annotations
 

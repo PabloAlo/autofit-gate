@@ -4,13 +4,6 @@
     python -m examples.nyc_pm25.p3 run                 # prints what it would run and the credit estimate
     python -m examples.nyc_pm25.p3 run --approved      # the 6 sessions with their audits and decisions, one at a time
     python -m examples.nyc_pm25.p3 report              # runs/p3/p3.json: regret (P3a), signs (P3b), Diebold-Mariano
-
-Origins 2021-06-01, 2023-06-01 and 2024-06-01. Autofit gets the rows before the origin (D1 design), the next
-12 months are held out, and later rows are dropped. Two arms per origin, both scored in RMSE (P1's rule): default
-(no table, no notes) and framed (the GEOS-CF table up to the end of the held-out year, and the steering notes),
-because P2b held. The fourth origin, 2025-06-01, comes from the first study's D1 session (default) and from P2
-(framed). Each origin's context drops the paragraph's mention of the June 2023 smoke when the origin comes before it.
-`run` skips an arm whose decision is already written, so it can be resumed.
 """
 from __future__ import annotations
 
@@ -105,10 +98,10 @@ def run(approved: bool) -> None:
         d = _dir(origin, arm)
         if not (d / "session_holdout.txt").exists():
             _gate(*_start_args(origin, arm))
-        _keep_reports(d)
         _gate("audit", str(d), "--design", "holdout", "--target", "pm25", "--gate-metric", "rmse")
         _gate("decide", str(d), "--design", "holdout", "--gate-metric", "rmse", check=False)   # exit 0 or 3
         subprocess.run([sys.executable, "-m", "autofit_gate.export", str(d)], cwd=ROOT, check=True)
+        _keep_reports(d)                      # last: Autofit rewrites its reports until the session closes
 
 
 def _dm(d: np.ndarray, lag: int = 7) -> dict:
@@ -117,6 +110,20 @@ def _dm(d: np.ndarray, lag: int = 7) -> dict:
     var = x @ x / n + 2 * sum((1 - k / (lag + 1)) * (x[k:] @ x[:-k]) / n for k in range(1, lag + 1))
     t = d.mean() / np.sqrt(var / n)
     return {"statistic": float(t), "p_two_sided": float(2 * stats.norm.sf(abs(t))), "days": int(n), "lag": lag}
+
+
+def gate_record() -> dict:
+    """Every decision of the gate in both rounds: did it pick the option with the lower held-out loss?"""
+    runs = [("first round, D1", ROOT / "runs/nyc_pm25/audit_holdout"), ("first round, D2", ROOT / "runs/nyc_pm25/audit_years"),
+            ("first round, D3", ROOT / "runs/nyc_pm25/audit_forward"), ("P1", ROOT / "runs/nyc_pm25_aqi/audit_holdout"),
+            ("P2", ROOT / "runs/nyc_pm25_geoscf/audit_holdout")]
+    runs += [(f"P3 {o[:4]} {a}", _dir(o, a) / "audit_holdout") for o in ORIGINS for a in ARMS]
+    rows = []
+    for name, d in runs:
+        dec = json.loads((d / "decision.json").read_text())
+        rows.append({"run": name, "metric": dec.get("metric", "rmse"), "deploy": dec["deploy"], "lockbox_gain": dec["lockbox_gain"],
+                     "right": (dec["deploy"] == "autofit") == (dec["lockbox_gain"] > 0)})
+    return {"decisions": len(rows), "right": sum(r["right"] for r in rows), "rows": rows}
 
 
 def report() -> dict:
@@ -150,6 +157,7 @@ def report() -> dict:
                                  "gate": g, "always_autofit": a, "origins_where_gate_le": wins,
                                  "holds": bool(g <= a + 1e-12 and wins >= 3)}
             out[f"diebold_mariano_{arm}"] = _dm(np.concatenate(diffs[arm]))
+    out["gate_record"] = gate_record()
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "p3.json").write_text(json.dumps(out, indent=2))
     print(json.dumps(out, indent=2))

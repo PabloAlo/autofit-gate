@@ -1,15 +1,4 @@
-"""The loss the gate audits and decides with: RMSE (the default), MAE, or the error in AQI points.
-
-Every metric is a per-row loss plus a way to reduce the losses to one score (lower is better), so
-the gain over the baseline, the share of it that comes from a few days and its block-bootstrap
-interval are computed the same way for all of them:
-
-    rmse      squared error per day, score = its root mean
-    mae       absolute error per day, score = its mean
-    aqi_mae   absolute error in US AQI points per day, score = its mean
-
-With `rmse` the gate is exactly what prereg/PREREGISTRATION.md fixed.
-"""
+"""The loss the gate audits and decides with: RMSE (the default), MAE, or the error in AQI points."""
 from __future__ import annotations
 
 from dataclasses import dataclass

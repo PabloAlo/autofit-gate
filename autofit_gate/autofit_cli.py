@@ -1,8 +1,4 @@
-"""A thin wrapper around Autofit's command line (`autofit ... --json`).
-
-The gate drives Autofit only through its documented CLI, so it works with any Autofit install;
-`AUTOFIT_BIN` names the executable (default: `autofit` on the PATH). Every wait is bounded.
-"""
+"""A thin wrapper around Autofit's command line (`autofit ... --json`)."""
 from __future__ import annotations
 
 import json
@@ -71,8 +67,7 @@ def status(sid: str, session_root: str | None = None) -> dict:
 
 def wait_until_finished(sid: str, session_root: str | None = None, max_hours: float = 6,
                         log=print) -> dict:
-    """Follow the session until its fit ends. A question from the agent is answered with a plain
-    resume (no steering: the agent goes on as it thinks best), and noted."""
+    """Follow the session until its fit ends."""
     deadline = time.time() + max_hours * 3600
     for _ in range(2000):                       # bounded: at most this many wakes
         st = status(sid, session_root)

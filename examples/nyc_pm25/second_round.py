@@ -1,11 +1,6 @@
 """Figure of the second round (prereg/PREREGISTRATION_v2.md), from the run files (no API calls).
 
     python -m examples.nyc_pm25.second_round        # writes figures/second_round.png
-
-(a) P1, the session scored in AQI points: each experiment's CV gain against its held-out gain, filled
-when its code builds the years-since-2015 trend (`t_years`); the arrow is the one change from 002 to 006.
-(b) TabPFN's ceiling: June 2023, measured against plain TabPFN-4 trained on 2015-2022, with the target
-as it is and relative to the day before.
 """
 from __future__ import annotations
 

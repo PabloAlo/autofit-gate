@@ -1,17 +1,4 @@
-"""Tomorrow's PM2.5 in New York City: the data behind the example task.
-
-History
-    EPA AQS pre-generated daily files, parameter 88101 (PM2.5 FRM/FEM), US public domain:
-    https://aqs.epa.gov/aqsweb/airdata/download_files.html
-Live (the nightly job)
-    AirNow daily files, preliminary data, public: https://files.airnowtech.org/airnow/
-Weather
-    Open-Meteo, CC BY 4.0: the ERA5 archive for the history, the forecast API for tomorrow.
-
-One row per target day D. The features are what is known on the evening of D-1: PM2.5 in the
-city and upstate up to D-1, and the weather of D. For the history the weather of D is the ERA5
-reanalysis ("perfect prognosis"); the nightly job uses the forecast issued on D-1.
-"""
+"""Tomorrow's PM2.5 in New York City: the data behind the example task."""
 from __future__ import annotations
 
 import io
@@ -65,11 +52,7 @@ def download_aqs(years: list[int], raw_dir: Path) -> list[Path]:
 
 
 def ny_sites_from_aqs(zip_path: Path) -> pd.DataFrame:
-    """Site-day PM2.5 means for New York State from one yearly AQS file.
-
-    Rows flagged as an excluded exceptional event are dropped (their 'Included' twin stays,
-    so wildfire smoke counts); POCs and sample durations of one site and day are averaged.
-    """
+    """Site-day PM2.5 means for New York State from one yearly AQS file."""
     cols = ["State Code", "County Code", "Site Num", "POC", "Sample Duration",
             "Date Local", "Event Type", "Arithmetic Mean"]
     parts = []

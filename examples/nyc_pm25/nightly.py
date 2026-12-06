@@ -1,18 +1,6 @@
 """The early-morning forecast of the day's PM2.5 at Queens College, with the model the gate deployed.
 
     python -m examples.nyc_pm25.nightly --gate runs/nyc_pm25 --design forward --site site/
-
-Run it soon after midnight in New York (AirNow publishes a day's means once it ends): it
-forecasts the day that starts, from PM2.5 up to the day before, as the model was trained.
-
-1. PM2.5 of the last 28 days, at Queens College and upstate: AirNow daily files (cached in
-   data/live/). AirNow data are preliminary; the model was trained on the EPA's final values.
-2. The weather of the day and the day before: the Open-Meteo forecast.
-3. One row for the day with the columns the model was trained on.
-4. The deployed model (`deploy.json`, written by `autofit-gate decide`) predicts it: Autofit's own
-   model through `autofit predict`, or plain TabPFN (the session's baseline pipeline, refit on every
-   row to date). Writes site/forecast.json and site/index.html, with an alert from the US EPA's
-   "unhealthy for sensitive groups" level (35.5 µg/m³, 24-hour PM2.5) up.
 """
 from __future__ import annotations
 

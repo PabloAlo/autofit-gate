@@ -1,12 +1,6 @@
 """Copy what a session shows into the repository, without machine paths.
 
     python -m autofit_gate.export runs/nyc_pm25
-
-For each design: Autofit's HTML report, the leaderboard, the experiment records, the final
-model's composition and every experiment's train.py (the agent's code), under
-runs/<task>/published/<design>_<session>/. For the deployed session also the training table and
-the baseline pipeline, so the nightly job can serve plain TabPFN from a fresh clone. Absolute
-paths are replaced by `<repo>` or `~`.
 """
 from __future__ import annotations
 

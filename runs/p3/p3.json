@@ -146,5 +146,88 @@
     "p_two_sided": 0.157109131913215,
     "days": 1459,
     "lag": 7
+  },
+  "gate_record": {
+    "decisions": 11,
+    "right": 10,
+    "rows": [
+      {
+        "run": "first round, D1",
+        "metric": "rmse",
+        "deploy": "tabpfn",
+        "lockbox_gain": 0.05086146280140302,
+        "right": false
+      },
+      {
+        "run": "first round, D2",
+        "metric": "rmse",
+        "deploy": "tabpfn",
+        "lockbox_gain": -0.0665448510780755,
+        "right": true
+      },
+      {
+        "run": "first round, D3",
+        "metric": "rmse",
+        "deploy": "tabpfn",
+        "lockbox_gain": -0.03626332903954932,
+        "right": true
+      },
+      {
+        "run": "P1",
+        "metric": "aqi_mae",
+        "deploy": "tabpfn",
+        "lockbox_gain": -0.05101114815338592,
+        "right": true
+      },
+      {
+        "run": "P2",
+        "metric": "rmse",
+        "deploy": "autofit",
+        "lockbox_gain": 0.196609832438574,
+        "right": true
+      },
+      {
+        "run": "P3 2021 default",
+        "metric": "rmse",
+        "deploy": "tabpfn",
+        "lockbox_gain": -0.0015182023045541282,
+        "right": true
+      },
+      {
+        "run": "P3 2021 framed",
+        "metric": "rmse",
+        "deploy": "autofit",
+        "lockbox_gain": 0.02117679616548873,
+        "right": true
+      },
+      {
+        "run": "P3 2023 default",
+        "metric": "rmse",
+        "deploy": "autofit",
+        "lockbox_gain": 0.02368447311803812,
+        "right": true
+      },
+      {
+        "run": "P3 2023 framed",
+        "metric": "rmse",
+        "deploy": "autofit",
+        "lockbox_gain": 0.10050584563991793,
+        "right": true
+      },
+      {
+        "run": "P3 2024 default",
+        "metric": "rmse",
+        "deploy": "tabpfn",
+        "lockbox_gain": -0.012736356431060747,
+        "right": true
+      },
+      {
+        "run": "P3 2024 framed",
+        "metric": "rmse",
+        "deploy": "autofit",
+        "lockbox_gain": 0.0672935375073167,
+        "right": true
+      }
+    ]
   }
 }

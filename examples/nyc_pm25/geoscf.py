@@ -3,20 +3,6 @@
     python -m examples.nyc_pm25.geoscf download --start 2020-04-25 --end 2025-12-31   # 2 requests at a time
     python -m examples.nyc_pm25.geoscf table                                          # -> tables/geoscf_nyc.csv
     python -m examples.nyc_pm25.geoscf check                                          # -> tables/geoscf_check.json
-
-For each day D, the forecast run issued at 12z on D-1 (written by about 23 UTC, so known on the
-evening before D): the hourly mean surface PM2.5 at 35% relative humidity (`pm25_rh35_gcc`, µg/m³)
-for the 24 hours of D in local standard time (05:30z on D to 04:30z on D+1), on five cells of the
-0.25° grid: the city's (40.75°N, 73.75°W), two to the north (41.75°N and 42.75°N at 73.75°W) and two
-to the north-west (41.75°N 74.75°W, 42.75°N 75.75°W). The v1 forecast runs are 120 hourly steps long
-(five days) from 2020-04-24 on; earlier runs are 30 hours long and stop at 17:30z on D, so the table
-starts on 2020-04-25 and ends on 2025-12-31 (run lengths from the server's DDS, read on 2026-12-06:
-`time = 120` for the run of 2025-06-01, `time = 30` for 2020-03-01).
-Source: NASA GMAO, OPeNDAP at opendap.nccs.nasa.gov (Keller et al. 2021, doi:10.1029/2020MS002413).
-The raw responses are cached in data/raw/geoscf/ (not in git); the table is long: date, cell, hour
-(0-23, local standard time) and pm25_rh35_gcc (named after the GEOS-CF variable, apart from the target).
-A response whose time axis is not the run's hours (a server fault seen for a few runs) is kept as
-`<run>.bad` and left out, so that day has no row.
 """
 from __future__ import annotations
 
@@ -123,7 +109,7 @@ def _one(run: date, pause: float, state: dict) -> str:
 
 
 def download(start: date, end: date, pause: float = 1.0, workers: int = 2, log=print) -> dict:
-    """One request per run date, `workers` at a time. Runs that time out are listed for a later pass."""
+    """One request per run date, `workers` at a time."""
     from concurrent.futures import ThreadPoolExecutor
     CACHE.mkdir(parents=True, exist_ok=True)
     runs = [start - timedelta(days=1) + timedelta(days=i) for i in range((end - start).days + 1)]

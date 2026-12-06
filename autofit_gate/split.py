@@ -1,11 +1,4 @@
-"""Carve the lockbox off the latest rows and write the `fold` column of a validation design.
-
-holdout   the latest share of the selection rows validate (fold 0), the rest only train (-1):
-          Autofit's recommended setup for rows in time order
-years     one fold per calendar year; Autofit trains each fold on every other year
-forward   the years from `first_year` on are folds 0, 1, ...; earlier rows only train (-1);
-          start Autofit with `--fold-order time` so each fold trains on earlier years only
-"""
+"""Carve the lockbox off the latest rows and write the `fold` column of a validation design."""
 from __future__ import annotations
 
 import json

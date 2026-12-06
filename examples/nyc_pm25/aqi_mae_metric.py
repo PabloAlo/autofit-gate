@@ -1,11 +1,4 @@
-"""Autofit metric file: mean absolute error in US AQI points (the scale of the public air-quality alert).
-
-The daily PM2.5 forecast is read by the public as an AQI category, so an error of 10 µg/m³ on a
-smoky day (index 150 to 170) matters less than one on a clean day (index 30 to 70, Good to
-Moderate). Breakpoints: EPA, February 2024 (the same table as autofit_gate/metrics.py; this file
-is copied into the session, so it carries its own). Absolute error: the session predicts the
-median of TabPFN's predictive distribution.
-"""
+"""Autofit metric file: mean absolute error in US AQI points (the scale of the public air-quality alert)."""
 import numpy as np
 
 NAME = "aqi_mae"

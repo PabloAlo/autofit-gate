@@ -2,12 +2,6 @@
 
     python -m examples.nyc_pm25.p3 report      # first: writes runs/p3/p3.json
     python -m examples.nyc_pm25.p3_figure      # writes figures/p3_gate.png
-
-(a) Each held-out year: RMSE gain of Autofit's final model over plain TabPFN, with its 90% weekly
-block-bootstrap interval, for the default arm and the framed arm (GEOS-CF table and notes). Filled
-marker: the gate deployed Autofit; open: it kept plain TabPFN.
-(b) Regret summed over the four years (RMSE of the option taken minus that of the better option, in
-µg/m³): the gate, always Autofit and always plain TabPFN, per arm.
 """
 from __future__ import annotations
 

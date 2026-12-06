@@ -1,10 +1,6 @@
 """The outcomes of prereg/PREREGISTRATION_v2.md, from the run files (no API calls).
 
     python -m examples.nyc_pm25.prereg_v2          # writes runs/prereg_v2.json and prints it
-
-P1: the session scored in AQI points (runs/nyc_pm25_aqi), against its rule. Also, labelled as a
-diagnostic found after the session: the one change that separates experiment 002 from 006.
-P2: the session with the GEOS-CF table and the steering notes (runs/nyc_pm25_geoscf), its control.
 """
 from __future__ import annotations
 
@@ -90,13 +86,7 @@ V1_DAYS = ("2025-06-01", "2025-12-31")          # the held-out days GEOS-CF v1 f
 
 
 def uses_table(code: str, name: str = "geoscf") -> bool:
-    """Whether an experiment's code feeds the lookup table to its pipeline.
-
-    Every experiment of a session with tables starts from Autofit's template, which loads the table
-    (`extra_tables = {name: ...}`) and names it in its docstring, so the word alone says nothing.
-    Use means a call that hands the tables to a step (`extra_tables=...`), or the table's variable
-    read anywhere but in that template line. Strings, the docstring included, are not code here.
-    """
+    """Whether an experiment's code feeds the lookup table to its pipeline."""
     tree = ast.parse(code)
     template = {id(n) for st in tree.body if isinstance(st, ast.Assign)
                 and any(isinstance(t, ast.Name) and t.id == "extra_tables" for t in st.targets)

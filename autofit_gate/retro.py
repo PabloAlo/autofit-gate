@@ -1,8 +1,4 @@
-"""Figure style: the print-era look of the author's papers.
-
-Computer Modern type, pure colours with a fixed marker per entity (so a figure still reads in grey),
-framed legends, full axis boxes, hatching for the secondary series, black ink only: no grid, no grey.
-"""
+"""Figure style: the print-era look of the author's papers."""
 from __future__ import annotations
 
 from pathlib import Path

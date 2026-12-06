@@ -2,13 +2,6 @@
 
     python -m examples.nyc_pm25.prereg_v2      # first: writes runs/prereg_v2.json
     python -m examples.nyc_pm25.p2_figure      # writes figures/p2_geoscf.png
-
-(a) The session with the GEOS-CF table and the steering notes: each experiment's CV gain against its
-held-out gain (RMSE, the whole held-out year), filled when its code feeds the table to the pipeline.
-(b) The pre-registered comparisons on the held-out days the forecasts cover (2025-06-01 to
-2025-12-31), and the gate's on the whole year: RMSE gain with its 90% weekly block-bootstrap interval.
-(c) Summer 2025 in the held-out year: measured, plain TabPFN, the final model, and the GEOS-CF
-forecast for the city cell (daily mean, right axis).
 """
 from __future__ import annotations
 
