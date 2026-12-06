@@ -1,6 +1,6 @@
 """NASA GEOS-CF surface PM2.5 forecasts for the city and upstate, as a lookup table for Autofit (P2).
 
-    python -m examples.nyc_pm25.geoscf download --start 2020-04-25 --end 2025-12-31   # 4 requests at a time
+    python -m examples.nyc_pm25.geoscf download --start 2020-04-25 --end 2025-12-31   # 2 requests at a time
     python -m examples.nyc_pm25.geoscf table                                          # -> tables/geoscf_nyc.csv
 
 For each day D, the forecast run issued at 12z on D-1 (written by about 23 UTC, so known on the
@@ -77,13 +77,25 @@ def parse(text: str) -> np.ndarray:
     return vals
 
 
-def _one(run: date, pause: float) -> str:
-    """Fetch and cache one run; returns 'got', 'missing' or 'cached'."""
+class ServerDown(RuntimeError):
+    pass
+
+
+def _one(run: date, pause: float, state: dict) -> str:
+    """Fetch and cache one run: 'got', 'missing' (no such run), 'cached' or 'failed' (retry later)."""
     f = CACHE / f"{run:%Y%m%d}_12z.txt"
     miss = CACHE / f"{run:%Y%m%d}_12z.missing"
     if f.exists() or miss.exists():
         return "cached"
-    text = fetch(run)
+    if state["consecutive_failures"] >= 10:
+        raise ServerDown("10 runs in a row without an answer: the server looks down, try later")
+    try:
+        text = fetch(run)
+    except RuntimeError:
+        state["consecutive_failures"] += 1
+        time.sleep(60)                                   # back off before this worker asks again
+        return "failed"
+    state["consecutive_failures"] = 0
     time.sleep(pause)
     if text is None:
         miss.write_text("no run on the server\n")
@@ -93,18 +105,22 @@ def _one(run: date, pause: float) -> str:
     return "got"
 
 
-def download(start: date, end: date, pause: float = 0.5, workers: int = 1, log=print) -> dict:
-    """One request per run date, `workers` at a time (each server answer takes several seconds)."""
+def download(start: date, end: date, pause: float = 1.0, workers: int = 2, log=print) -> dict:
+    """One request per run date, `workers` at a time. Runs that time out are listed for a later pass."""
     from concurrent.futures import ThreadPoolExecutor
     CACHE.mkdir(parents=True, exist_ok=True)
     runs = [start - timedelta(days=1) + timedelta(days=i) for i in range((end - start).days + 1)]
-    counts = {"got": 0, "missing": 0, "cached": 0}
+    counts = {"got": 0, "missing": 0, "cached": 0, "failed": 0}
+    state = {"consecutive_failures": 0}
+    failed = []
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for i, status in enumerate(pool.map(lambda r: _one(r, pause), runs)):
+        for i, (run, status) in enumerate(zip(runs, pool.map(lambda r: _one(r, pause, state), runs))):
             counts[status] += 1
+            if status == "failed":
+                failed.append(f"{run:%Y-%m-%d}")
             if (i + 1) % 100 == 0:
                 log(f"{runs[i] + timedelta(days=1)}: {counts}")
-    return counts
+    return {**counts, "failed_runs": failed}
 
 
 def table() -> pd.DataFrame:
@@ -129,8 +145,8 @@ def main() -> None:
     d = sub.add_parser("download")
     d.add_argument("--start", default="2020-04-25")
     d.add_argument("--end", default="2025-12-31")
-    d.add_argument("--pause", type=float, default=0.5)
-    d.add_argument("--workers", type=int, default=4)
+    d.add_argument("--pause", type=float, default=1.0)
+    d.add_argument("--workers", type=int, default=2)
     sub.add_parser("table")
     a = p.parse_args()
     if a.cmd == "download":
