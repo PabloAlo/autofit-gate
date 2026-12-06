@@ -44,7 +44,7 @@ for the held-out year.
   experiments, and CV and held-out gains agreed (ρ = +0.69). The final model beat plain TabPFN by
   19.7% RMSE on the held-out year (90% interval +8.6% to +29.1%) and by 28.8% on the June to
   December days the forecast covers. Plain TabPFN with two columns of the forecast gained 19.3% on
-  those days, and Autofit's model beat that control by 7.9%.
+  those days over the same model without them, and Autofit's model beat that control by 7.9%.
 - Plain TabPFN itself beat persistence, climatology, XGBoost and Random Forest on that year (RMSE
   3.59 against 4.35 to 7.13).
 - The gate kept plain TabPFN in the first four sessions (exit code 3) and deployed Autofit's model
@@ -168,9 +168,9 @@ those days, then refits on all of them; Random Forest uses fixed settings.
 
 Plain TabPFN beats every simple reference on the held-out year: all five intervals lie below zero.
 XGBoost's RMSE comes from a few days. From 4 to 9 August 2025 the mean of the upstate monitors
-was 25 to 37 µg/m³ the day before, while Queens College measured 6 to 22 on the four days XGBoost
-forecast 51 to 76. Of the 3,759 days the models saw, 12 had an upstate mean of 25 or more, and 8 of
-them fall in June-July 2023. Without its three worst days XGBoost's RMSE would be 4.47.
+was 25.0 to 46.6 µg/m³ the day before, while Queens College measured 6 to 22 on the four days XGBoost
+forecast 51 to 76. Of the 3,759 days the models saw, 12 had an upstate mean of 25 or more, 9 of them
+in June-July 2023 and 3 in July 2021. Without its three worst days XGBoost's RMSE would be 4.47.
 
 ![References](figures/heldout_references.png)
 
@@ -214,8 +214,8 @@ model was also worse in RMSE (-9.6%).
 NASA's GEOS-CF system forecasts surface PM2.5 five days ahead on a 0.25° grid (Keller et al.
 2021). `examples/nyc_pm25/geoscf.py` takes, for each day D, the run issued at 12z on D-1, which is
 out by the evening before, and keeps five cells: the city's, and four to the north and north-west.
-`tables/geoscf_nyc.csv` holds the hourly forecast for 2,069 days,
-2020-04-25 to 2025-12-31. Eight runs whose time axis is corrupt on NASA's server are left out
+`tables/geoscf_nyc.csv` holds the hourly forecast for 2,069 days, 2020-04-25 to 2025-12-31.
+Eight runs whose time axis is corrupt on NASA's server are left out
 (`tables/geoscf_check.json`). Over the selection days the city cell's daily mean forecast averaged
 33.9 µg/m³ against 8.2 measured, and its Spearman correlation with the monitor was 0.53 on the
 same day and 0.26 and 0.25 one day off.
@@ -223,26 +223,27 @@ same day and 0.26 and 0.25 one day off.
 Autofit got the table with `--table geoscf=tables/geoscf_nyc.csv`. Once the baseline was scored,
 the gate sent the three notes in `examples/nyc_pm25/steer.toml` with `autofit steer`: the smoke
 seen upstate often passes over the city or misses it; GEOS-CF overestimates smoke, so use it as a
-signal; the date is not a feature. Session `9f7ede`, scored in RMSE as P1's rule required, D1
-otherwise.
+signal; the date is not a feature. The session (`9f7ede`) was scored in RMSE, as P1's rule
+required, and set up as D1 otherwise.
 
 | | Pre-registered | Result |
 |---|---|---|
 | P2a | at least 3 of the 15 experiments use the table | yes: 10 |
 | P2b | the final model beats plain TabPFN on the held-out days the forecasts cover (2025-06-01 to 2025-12-31), lower end of the 90% interval above zero | yes: +28.8% RMSE (+16.4% to +40.4%) |
-| P2c | it also beats the control: plain TabPFN with the city cell's daily mean and maximum forecast | yes: +7.9% (+4.0% to +14.1%) |
+| P2c | it also beats the control: plain TabPFN with the city cell's daily mean and maximum forecast (and no date column) | yes: +7.9% (+4.0% to +14.1%) |
 | Gate | the whole held-out year | deployed Autofit's model (exit code 0): +19.7% (+8.6% to +29.1%) |
 
-The agent's descriptions of its experiments cite the notes. It dropped the date (005). It added
-the forecast as relative signals (day-to-day ratios, anomalies against the trailing 28 days, and
-yesterday's measurement scaled by the forecast's change, 006). It turned off TabPFN's outlier
-clipping, because smoke days lie far above most training rows (007). It ended with a power
-transform of the target (015), which became the final model on its own. Each feature uses only the
-forecast for day D and earlier ones. Most of the gain is in the data: the two columns alone
-lowered plain TabPFN's RMSE by 19.3% on those days (+10.9% to +26.5%), and the agent's features
-added 7.9%. In AQI points the final model gained 15.3% (+8.0% to +22.7%). On the 9 held-out days
-that followed a reading of 25 µg/m³ or more at the upstate monitor, its RMSE was 6.13, against
-13.16 for plain TabPFN and 7.01 for the control.
+The agent's descriptions of its experiments cite the notes. Experiment 005 dropped the date,
+and 006 added the forecast as relative signals: day-to-day ratios, anomalies against the
+trailing 28 days, yesterday's measurement scaled by the forecast's change. In 007 the agent
+turned off TabPFN's outlier clipping, because smoke days lie far above most training rows, and
+in 015 it added a power transform of the target; 015 became the final model on its own. Each
+feature uses only the forecast for day D and earlier ones. Most of the gain is in the data: on
+those days the two columns alone lowered the RMSE of plain TabPFN without the date column by
+19.3% (+10.9% to +26.5%), and the final model was 7.9% better than that control. In AQI points
+the final model gained 15.3% (+8.0% to +22.7%). On the 9 held-out days that followed a reading
+of 25 µg/m³ or more at the upstate monitor, its RMSE was 6.13, against 13.16 for plain TabPFN
+and 7.01 for the control.
 
 After the audit, not pre-registered: the four days with the largest gain hold 67% of the held-out
 squared-error gain (153% for the first round's D1 model), the final model beats plain TabPFN on
@@ -336,9 +337,10 @@ recommends a single latest-period holdout for rows in time order. The fork in
 [PabloAlo/autofit](https://github.com/PabloAlo/autofit/tree/time-ordered-folds) adds
 `--fold-order time` (`fold_order: "time"` in the MCP tool). Each fold then trains only on the
 earlier folds and the negative rows. The change runs through the CLI, MCP, host checks, the
-status JSON, the report and the skill text, with tests (the full suite passes: 1,189 tests). D3
-ran on it. Issue and pull request: see `upstream/`. A second issue (`upstream/ISSUE_2.md`) asks for
-a target relative to a column, with the ceiling repro above.
+status JSON, the report and the skill text, with tests: the full suite of 1,189 passed on
+2026-12-06 (`upstream/fork_tests_2026-12-06.txt`). D3 ran on it. Issue and pull request: see
+`upstream/`. A second issue (`upstream/ISSUE_2.md`) asks for a target relative to a column, with
+the ceiling repro above.
 
 ## Honest notes
 
@@ -423,6 +425,7 @@ python -m examples.nyc_pm25.prereg_v2 && python -m examples.nyc_pm25.p2_figure
 ## Licence and data
 
 Code: Apache-2.0 (`LICENSE`). EPA AQS and AirNow data: US government, public domain. Weather:
-Open-Meteo (CC BY 4.0), ERA5 (Copernicus Climate Change Service, Hersbach et al. 2020). Smoke
+Open-Meteo (CC BY 4.0), ERA5 (Copernicus Climate Change Service, Hersbach et al. 2020,
+https://doi.org/10.1002/qj.3803). Smoke
 forecasts: NASA GMAO's GEOS-CF v1, open data (Keller et al. 2021,
 https://doi.org/10.1029/2020MS002413). Map outlines: Natural Earth (public domain).

@@ -33,6 +33,12 @@ the CV gain from +0.4% to +6.0% and the held-out gain from -1.7% to -7.1%, and t
 members of the final ensemble carry it. The validation fold comes after the training rows, as the
 held-out year does; the same column helped on the first and hurt on the second.
 
+A fifth session got NASA's GEOS-CF smoke forecast as a lookup table (`--table`) and three notes
+sent with `autofit steer`. Its final model's CV gain still came from the top 1% of days (104%), but
+CV and held-out gains agreed this time (Spearman +0.69 across 13 experiments), and the final model
+gained 19.7% RMSE on the held-out year (90% interval +8.6% to +29.1%). With a feature that
+anticipates the extreme days, the same validation fold ranked the experiments well.
+
 ### Three things that would have helped
 
 - Per-fold scores in the leaderboard and the report (the agent wrote its own `perfold.py` in an
