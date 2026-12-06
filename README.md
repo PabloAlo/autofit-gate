@@ -93,7 +93,9 @@ The design, the hypotheses and the gate's rule were committed before the first s
 | Gate decision | keep plain TabPFN | keep plain TabPFN | keep plain TabPFN |
 
 A share above 100% means the other 99% of the days got worse in sum: the whole CV improvement is
-a handful of smoke days.
+a handful of smoke days. Rescored afterwards in US AQI points, plain TabPFN was ahead of all three
+final models (-7.0%, -6.6% and -9.2% in mean absolute error), so the gate's three calls hold on the
+scale people read.
 
 ![Two months of smoke decide the validation error](figures/where_the_error_lives.png)
 
@@ -135,11 +137,6 @@ two months out of ten years.
 | H2 | the held-out gain is lowest in D1, highest in D3 (descriptive: one session per design) | no: D1 +5.1%, D3 -3.6%, D2 -6.7% |
 | H3 | experiments with concentrated CV gains do worse on the held-out year | not testable: all 35 experiments with a CV gain were concentrated (median held-out gain -2.9%) |
 
-Not pre-registered, from the out-of-fold files (no extra API calls): scoring the experiments on
-MAE, or on RMSE without the top 1% of days, did not rescue CV either. Pooled over the 40
-experiments, the best of these correlates with the held-out gain at ρ = +0.26
-(`runs/nyc_pm25/exploratory_metrics.csv`).
-
 ## Against simple references
 
 Every reference below sees the same 3,759 days as Autofit and is scored on the same held-out year
@@ -174,7 +171,8 @@ day before.*
 ## Second round: a smoke forecast, four held-out years, AQI points and TabPFN's ceiling
 
 Written down before it ran ([prereg/PREREGISTRATION_v2.md](prereg/PREREGISTRATION_v2.md), commit
-`730654d`), after the first study's held-out year had been seen. Outcomes in `runs/prereg_v2.json`
+`730654d`), after the first study's held-out year had been seen; P3's other three years were scored
+after the metric and the notes were fixed. Outcomes in `runs/prereg_v2.json`
 (`python -m examples.nyc_pm25.prereg_v2`) and `runs/p3/p3.json` (`python -m examples.nyc_pm25.p3 report`).
 
 ### P2: a smoke forecast table and three steering notes
@@ -200,6 +198,10 @@ the date is not a feature. The session (`9f7ede`) was scored in RMSE, the metric
 | P2b | the final model beats plain TabPFN on the held-out days the forecasts cover (2025-06-01 to 2025-12-31), lower end of the 90% interval above zero | yes: +28.8% RMSE (+16.4% to +40.4%) |
 | P2c | it also beats the control: plain TabPFN with the city cell's daily mean and maximum forecast (and no date column) | yes: +7.9% (+4.0% to +14.1%) |
 | Gate | the whole held-out year | deployed Autofit's model (exit code 0): +19.7% (+8.6% to +29.1%) |
+
+P2a counts the experiments whose code feeds the table to a pipeline step (`uses_table()` in
+`examples/nyc_pm25/prereg_v2.py`); every experiment's template names the table, so the count by
+word, kept in `runs/prereg_v2.json`, gives 14. The count was fixed before the audit (`39f04b9`).
 
 The agent's descriptions of its experiments cite the notes. Experiment 005 dropped the date,
 and 006 added the forecast as relative signals: day-to-day ratios, anomalies against the
@@ -349,6 +351,9 @@ The retrain needs Autofit's agent, so it runs where Claude Code is logged in. Th
 treats exit code 3 as success, because keeping the baseline is one of the gate's two normal
 outcomes.
 
+The historical rows use ERA5 weather of the day itself and the EPA's final PM2.5; the nightly job
+uses the forecast issued the day before and AirNow's preliminary values.
+
 The nightly job still serves plain TabPFN, not the model the gate deployed in P2. That model needs
 the GEOS-CF forecast for the next day, and the v1 forecasts it was trained on stop with the run of
 2026-01-02 on NASA's OPeNDAP server. NASA publishes v2 forecasts from August 2025
@@ -368,33 +373,9 @@ status JSON, the report and the skill text, with tests: the full suite of 1,189 
 `upstream/`. A second issue (`upstream/ISSUE_2.md`) asks for a target relative to a column, with
 the ceiling repro above.
 
-## Notes on the design
-
-- One session per design and per arm. Autofit's agent is not deterministic, so each row is one
-  draw; P3's four years give the spread.
-- 365 held-out days give wide intervals. With the table and the notes, three of the four yearly
-  intervals lie above zero.
-- The historical rows use ERA5 weather of the day itself (perfect prognosis). The nightly job uses
-  the forecast, so live errors will be larger than the held-out ones.
-- The nightly job uses AirNow's preliminary values; the model was trained on the EPA's final ones.
-- RMSE is the session metric because it is Autofit's default for regression. A metric of the job,
-  AQI points (P1), spread the CV gain over more days.
-- The second round's metric and notes were written by someone who had seen the 2025-26 held-out
-  year; P3's other three years were scored after they were fixed. The AQI rescoring of the first
-  round's models was computed after the fact.
-- No arm had the table without the notes. P2's control shows that most of the 2025 gain comes from
-  the forecast itself; in 2021-22 the agent did not use the table, so that year's gain came from the
-  other columns.
-- P2a was first coded as a search for the word `geoscf`, which every experiment's template contains.
-  The count used reads the code; the change was committed before the audit (`39f04b9`), and
-  `runs/prereg_v2.json` keeps both counts.
-- Eight days have no forecast because their runs are corrupt on NASA's server, and the held-out days
-  from January 2026 have none.
-- The agent's spend (Autofit's own figure at API prices): 0.82, 0.72 and 0.86 USD
-  in the first round, 0.92 for P1, 1.01 for P2 and 4.47 for P3's six sessions. Sessions took 3.0
-  to 5.5 minutes.
-
 ## Reproduce
+
+Each session took 3.0 to 5.5 minutes and 0.63 to 1.01 USD of agent (Autofit's figure at API prices).
 
 ```bash
 uv venv && uv pip install -e ".[autofit]"         # or install into your Autofit environment
