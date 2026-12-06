@@ -86,6 +86,26 @@ def ny_sites_from_aqs(zip_path: Path) -> pd.DataFrame:
     return df
 
 
+def ny_site_locations(zip_path: Path) -> pd.DataFrame:
+    """Coordinates and names of the New York State PM2.5 monitors in one yearly AQS file."""
+    cols = ["State Code", "County Code", "Site Num", "Latitude", "Longitude", "Local Site Name", "County Name"]
+    parts = []
+    with zipfile.ZipFile(zip_path) as z, z.open(z.namelist()[0]) as f:
+        for chunk in pd.read_csv(f, usecols=cols, dtype=str, chunksize=500_000):
+            chunk = chunk[chunk["State Code"] == NY_STATE]
+            if len(chunk):
+                parts.append(chunk)
+    df = pd.concat(parts, ignore_index=True)
+    df = df.groupby(["County Code", "Site Num"], as_index=False).agg(
+        lat=("Latitude", "first"), lon=("Longitude", "first"), name=("Local Site Name", "first"),
+        county_name=("County Name", "first"), days=("Latitude", "size"))
+    df = df.rename(columns={"County Code": "county", "Site Num": "site"})
+    df["group"] = np.where((df["county"] == TARGET_SITE[0]) & (df["site"] == TARGET_SITE[1]), "target",
+                  np.where(df["county"].isin(NYC_COUNTIES), "city",
+                  np.where(df["county"].isin(METRO_COUNTIES), "metro (not used)", "upstate")))
+    return df
+
+
 # The target monitor: Queens College 2 (AQS 36-081-0124), New York City's NCore site, the one
 # city monitor with a daily PM2.5 value on every day since 2015 (the borough-wide mean changes
 # with the set of monitors that report each day).

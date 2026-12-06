@@ -27,6 +27,8 @@ for the held-out year.
 - On the year Autofit never saw (June 2025 to May 2026), its final models scored +5.1%, -6.7%
   and -3.6% RMSE against plain TabPFN. Across experiments, CV gain and held-out gain correlated
   at Spearman ρ = +0.25, -0.62 and -0.37.
+- Plain TabPFN itself beat persistence, climatology, XGBoost and Random Forest on that year (RMSE
+  3.59 against 4.35 to 7.13).
 - The gate kept plain TabPFN all three times (exit code 3). Folds that only look back did not fix
   the problem on their own: the smoke days dominate the metric whatever the folds are.
 
@@ -54,6 +56,13 @@ The three designs (one Autofit session each, same data, same context text, same 
 | D1 holdout | the latest 20% (752 days, 2023-05-09 to 2025-05-31) = 0, the rest = -1 | the earlier rows (Autofit's recommended setup for rows in time order) |
 | D2 years | one fold per calendar year, 2015 to 2025 | every other year, later ones included |
 | D3 forward | 2015-2017 = -1, then one fold per year, 2018 to 2025 | earlier years only (`--fold-order time`) |
+
+![Study area](figures/study_area.png)
+
+*New York State PM2.5 monitors in the EPA AQS 2025 daily file: Queens College, the monitor forecast
+(star); the other city monitors (circles); the upstate monitors averaged into `upstate_lag1` and
+`upstate_lag2` (triangles); metro-area monitors left out (squares). Land, lakes and state borders: Natural
+Earth 1:50m.*
 
 The design, the hypotheses and the gate's rule were committed before the first session
 ([prereg/PREREGISTRATION.md](prereg/PREREGISTRATION.md), commit `f36698e`).
@@ -119,6 +128,37 @@ Not pre-registered, from the out-of-fold files (no extra API calls): scoring the
 MAE, or on RMSE without the top 1% of days, did not rescue CV either. Pooled over the 40
 experiments, the best of these correlates with the held-out gain at ρ = +0.26
 (`runs/nyc_pm25/exploratory_metrics.csv`).
+
+## Against simple references
+
+Every reference below sees the same 3,759 days as Autofit and is scored on the same held-out year
+(`python -m examples.nyc_pm25.references`). XGBoost picks its number of trees on the latest 20% of
+those days, then refits on all of them; Random Forest uses fixed settings.
+
+| Model | RMSE | MAE | RMSE gain over plain TabPFN (90% interval) |
+|---|---|---|---|
+| persistence (the day before) | 4.98 | 3.48 | -38.9% (-70.5%, -17.2%) |
+| mean of the 7 days before | 5.22 | 3.82 | -45.6% (-74.3%, -25.7%) |
+| climatology (same day of year, ±7 days) | 5.01 | 3.55 | -39.7% (-65.4%, -21.1%) |
+| XGBoost | 7.13 | 3.18 | -98.9% (-166.8%, -17.3%) |
+| Random Forest | 4.35 | 2.66 | -21.2% (-36.7%, -6.3%) |
+| plain TabPFN | 3.59 | 2.13 |  |
+| Autofit, design holdout | 3.40 | 2.19 | +5.1% (-3.5%, +12.2%) |
+| Autofit, design years | 3.82 | 2.26 | -6.7% (-17.4%, +5.5%) |
+| Autofit, design forward | 3.72 | 2.28 | -3.6% (-10.4%, +3.6%) |
+
+Plain TabPFN beats every simple reference on the held-out year, by a wide margin over persistence.
+XGBoost's RMSE comes from a few days. In early August 2025 the upstate monitors read 25 to 37
+µg/m³ the day before while the city stayed between 6 and 22: XGBoost, which learnt from June 2023
+that high upstate readings come before the city's worst days, forecast 51 to 76. Without its three
+worst days its RMSE would be 4.47.
+
+![References](figures/heldout_references.png)
+
+*(a) RMSE and MAE on the held-out year (365 days): hatched, the references; black, plain TabPFN;
+coloured, Autofit's final model of each design. (b) 27 July to 16 August 2025: measured daily mean at
+Queens College, the forecasts of plain TabPFN, XGBoost and Random Forest, and the upstate mean of the
+day before.*
 
 ## The gate
 
@@ -198,6 +238,8 @@ for d in holdout years forward; do
   autofit-gate decide runs/nyc_pm25 --design $d
 done
 python -m autofit_gate.report runs/nyc_pm25        # figures and runs/nyc_pm25/summary.json
+python -m examples.nyc_pm25.references runs/nyc_pm25   # persistence, climatology, XGBoost, Random Forest
+python -m examples.nyc_pm25.study_area             # the map
 ```
 
 D3 needs the fork's `--fold-order time`: set `AUTOFIT_BIN` to its `autofit`. Needs a TabPFN token
@@ -208,7 +250,7 @@ D3 needs the fork's `--fold-order time`: set `AUTOFIT_BIN` to its `autofit`. Nee
 | Path | What |
 |---|---|
 | `autofit_gate/` | the gate: `split`, `autofit_cli` (the CLI wrapper), `audit`, `decide`, `report`, `export`, `cli` |
-| `examples/nyc_pm25/` | the task: data sources, table builder, Autofit context, nightly job, retrain config |
+| `examples/nyc_pm25/` | the task: data sources, table builder, Autofit context, nightly job, retrain config, the simple references (`references.py`), the map (`study_area.py`, Natural Earth outlines in `static/`) |
 | `prereg/PREREGISTRATION.md` | the plan, committed before the sessions |
 | `runs/nyc_pm25/` | splits, audits (`audit_*/experiments.csv`, `decision.json`), Autofit's session reports and the agent's scripts (`published/`), `summary.json` |
 | `figures/` | the figures above |
@@ -217,4 +259,5 @@ D3 needs the fork's `--fold-order time`: set `AUTOFIT_BIN` to its `autofit`. Nee
 ## Licence and data
 
 Code: Apache-2.0 (`LICENSE`). EPA AQS and AirNow data: US government, public domain. Weather:
-Open-Meteo (CC BY 4.0), ERA5 (Copernicus Climate Change Service, Hersbach et al. 2020).
+Open-Meteo (CC BY 4.0), ERA5 (Copernicus Climate Change Service, Hersbach et al. 2020). Map outlines:
+Natural Earth (public domain).
