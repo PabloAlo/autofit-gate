@@ -211,6 +211,13 @@ harness refuses a target-transforming wrapper, and `REGRESSION_Y_PREPROCESS_TRAN
 use another column. `upstream/ISSUE_2.md` proposes a session option for it, with the repro
 (`python -m examples.nyc_pm25.ceiling`, two API calls).
 
+![Second round](figures/second_round.png)
+
+*(a) P1: each experiment of the session scored in AQI points, refit on the 3,759 days and scored on the held-out
+year. Filled: its code builds `t_years`. The arrow is the one change from experiment 002 to 006. (b) Daily mean
+PM2.5 at Queens College in June 2023 and plain TabPFN-4's forecasts, trained on 2015 to 2022 (dotted line: the
+highest day of those years).*
+
 ## The gate
 
 `autofit_gate/decide.py`, fixed before the sessions: deploy Autofit's final model only if its
